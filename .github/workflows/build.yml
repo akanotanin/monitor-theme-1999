@@ -1,0 +1,24 @@
+name: package
+
+# 每次推 main / PR 都跑一遍「构建 + 打包」，确认主题包能出得来。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build & package
+        run: node scripts/package.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: theme-package
+          path: release/*.tar.gz*
+          if-no-files-found: error

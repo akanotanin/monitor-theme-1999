@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitor 1999</title>
+  <meta name="description" content="极简探针（Monitor）的 1999 桌面主题：Windows 98 窗口、表格优先、状态跑马灯。">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="assets/css/base.css">
+  <link rel="stylesheet" href="assets/css/nodes.css">
+</head>
+<body>
+  <div class="desktop">
+    <div class="app-window" id="app">
+      <div class="titlebar">
+        <span class="titlebar-icon" aria-hidden="true">◆</span>
+        <span class="titlebar-title">Monitor 1999</span>
+        <span class="titlebar-sep">—</span>
+        <span class="titlebar-site" id="site-name">status</span>
+        <span class="titlebar-spacer"></span>
+        <span class="titlebar-stat" id="titlebar-stat">CONNECTING…</span>
+      </div>
+
+      <div class="menubar" id="menubar" role="menubar" aria-label="主菜单"></div>
+
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="视图切换">
+          <button class="seg-btn is-on" data-view="grid" title="卡片视图 (1)"><span class="glyph">▦</span>Grid</button>
+          <button class="seg-btn" data-view="table" title="表格视图 (2)"><span class="glyph">≡</span>Table</button>
+        </div>
+        <div class="toolbar-sep" aria-hidden="true"></div>
+        <label class="search">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="search" type="search" placeholder="Find node…   /" autocomplete="off" spellcheck="false" aria-label="搜索节点">
+        </label>
+        <div class="toolbar-spacer"></div>
+        <button class="tool-btn" id="crt-toggle" title="CRT 扫描线（可选）" aria-pressed="false">CRT</button>
+        <span class="sync" id="sync"><i class="lamp" id="sync-lamp"></i><span id="sync-text">SYNC —</span></span>
+      </div>
+
+      <div class="ticker is-ok" id="ticker">
+        <span class="ticker-label"><b id="ticker-lamp">●</b> ALERT</span>
+        <span class="ticker-track"><span id="ticker-text">ESTABLISHING LINK…</span></span>
+      </div>
+
+      <div class="overview" id="overview" aria-label="概览"></div>
+
+      <div class="groups" id="groups" role="tablist" aria-label="分组"></div>
+
+      <main class="content" id="content">
+        <div class="empty"><b>Please wait</b>RESOLVING NODES…</div>
+      </main>
+
+      <div class="statusbar">
+        <div><span id="st-update">LAST UPDATE —</span></div>
+        <div><span id="st-count">— NODES</span></div>
+        <div><span id="st-cost">—</span></div>
+      </div>
+    </div>
+
+    <footer class="web-footer">
+      <span>BEST VIEWED AT 1024×768</span>
+      <span class="counter">YOU ARE VISITOR No.
+        <span class="odo" aria-label="来访计数"><i>0</i><i>0</i><i>1</i><i>9</i><i>9</i><i>9</i></span>
+      </span>
+      <span class="badges" aria-label="本站徽章">
+        <span class="badge b-html">HTML<br>4.01</span>
+        <span class="badge b-css">CSS<br>2.0</span>
+        <span class="badge b-now">Netscape<br><b>NOW!</b></span>
+        <span class="badge b-mon">MONITOR<br>INSIDE</span>
+      </span>
+      <span>© 1999–2026 MONITOR 1999</span>
+      <span>LAST MODIFIED 2026-12-01</span>
+    </footer>
+  </div>
+
+  <div class="layer" id="layer" hidden></div>
+
+  <script type="module" src="assets/js/main.js"></script>
+</body>
+</html>

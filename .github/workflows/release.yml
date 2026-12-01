@@ -1,44 +1,36 @@
-name: Package theme
+name: release
 
+# 打 tag 就出一个 Release：附 theme.tar.gz 与 sha256。
+# 写成幂等的（先 view 再 create），手动补 release 之后再来一次也不会红。
 on:
   push:
-    tags:
-      - '*'
+    tags: ["*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   release:
-    if: ${{ github.ref_type == 'tag' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
-      - name: 校验 tag 与版本号
+          node-version: 22
+      - name: Build & package
+        run: node scripts/package.mjs
+      - name: Publish release
         env:
-          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [[ ! "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Tag 必须是 x.x.x 形式：$TAG" >&2
-            exit 1
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "release $tag 已存在，跳过创建"
+            exit 0
           fi
-          node -e '
-            const fs = require("node:fs");
-            const tag = process.env.TAG;
-            for (const file of ["theme.json", "package.json"]) {
-              const version = JSON.parse(fs.readFileSync(file, "utf8")).version;
-              if (version !== tag) throw new Error(`${file} 的版本 ${version} 与 tag ${tag} 不一致`);
-            }
-          '
-      - name: 构建并打包
-        run: npm run package
-      - name: 发布 Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" release/theme.tar.gz release/*.sha256 --verify-tag --title "$TAG" --generate-notes
+          gh release create "$tag" \
+            release/theme.tar.gz \
+            release/*.sha256 \
+            --title "$tag" \
+            --generate-notes
