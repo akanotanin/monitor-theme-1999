@@ -2,22 +2,40 @@
   "name": "Monitor 1999",
   "short": "1999",
   "description": "极简探针（Monitor）的 1999 桌面主题：Windows 98 窗口、表格优先、状态跑马灯、可选 CRT 扫描线。",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "author": "akanotanin",
   "url": "https://github.com/akanotanin/monitor-theme-1999",
   "config": [
-    { "type": "title", "label": "外观" },
+    {
+      "type": "title",
+      "label": "外观"
+    },
     {
       "type": "select",
       "key": "accentColor",
       "label": "标题栏配色",
       "default": "navy",
       "options": [
-        { "value": "navy", "label": "navy（经典蓝）" },
-        { "value": "teal", "label": "teal" },
-        { "value": "red", "label": "red" },
-        { "value": "green", "label": "green" },
-        { "value": "plum", "label": "plum" }
+        {
+          "value": "navy",
+          "label": "navy（经典蓝）"
+        },
+        {
+          "value": "teal",
+          "label": "teal"
+        },
+        {
+          "value": "red",
+          "label": "red"
+        },
+        {
+          "value": "green",
+          "label": "green"
+        },
+        {
+          "value": "plum",
+          "label": "plum"
+        }
       ],
       "help": "窗口标题栏与高亮块的配色"
     },
@@ -28,15 +46,24 @@
       "default": false,
       "help": "整页叠一层扫描线 + 暗角，访客也可以在工具条上自己开关"
     },
-    { "type": "title", "label": "卡片与视图" },
+    {
+      "type": "title",
+      "label": "卡片与视图"
+    },
     {
       "type": "select",
       "key": "defaultViewMode",
       "label": "默认视图",
       "default": "grid",
       "options": [
-        { "value": "grid", "label": "grid（卡片窗口）" },
-        { "value": "table", "label": "table（密集表格）" }
+        {
+          "value": "grid",
+          "label": "grid（卡片窗口）"
+        },
+        {
+          "value": "table",
+          "label": "table（密集表格）"
+        }
       ],
       "help": "访客首次打开时的视图；访客自己切过之后以访客为准"
     },
@@ -67,24 +94,58 @@
       "label": "卡片延迟的排布",
       "default": "columns",
       "options": [
-        { "value": "columns", "label": "columns（三列并排）" },
-        { "value": "rows", "label": "rows（每条一行）" }
+        {
+          "value": "columns",
+          "label": "columns（三列并排）"
+        },
+        {
+          "value": "rows",
+          "label": "rows（每条一行）"
+        }
       ]
     },
-    { "type": "title", "label": "成本" },
-    { "type": "boolean", "key": "showCostMonthCard", "label": "显示每月成本", "default": true },
-    { "type": "boolean", "key": "showCostCard", "label": "显示剩余价值", "default": true },
+    {
+      "type": "title",
+      "label": "成本"
+    },
+    {
+      "type": "boolean",
+      "key": "showCostMonthCard",
+      "label": "显示每月成本",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "showCostCard",
+      "label": "显示剩余价值",
+      "default": true
+    },
     {
       "type": "select",
       "key": "costCurrency",
       "label": "结算货币",
       "default": "CNY",
       "options": [
-        { "value": "CNY", "label": "CNY（¥）" },
-        { "value": "USD", "label": "USD（$）" },
-        { "value": "EUR", "label": "EUR（€）" },
-        { "value": "GBP", "label": "GBP（£）" },
-        { "value": "JPY", "label": "JPY（¥）" }
+        {
+          "value": "CNY",
+          "label": "CNY（¥）"
+        },
+        {
+          "value": "USD",
+          "label": "USD（$）"
+        },
+        {
+          "value": "EUR",
+          "label": "EUR（€）"
+        },
+        {
+          "value": "GBP",
+          "label": "GBP（£）"
+        },
+        {
+          "value": "JPY",
+          "label": "JPY（¥）"
+        }
       ]
     },
     {
@@ -108,7 +169,10 @@
       "default": "",
       "help": "留空用内置的 ECB 接口（Frankfurter）。自定义接口需返回 {\"base\":\"CNY\",\"rates\":{...}}，值为 1 CNY 兑多少外币；填同源地址最稳（可绕开 CSP 与跨境网络）"
     },
-    { "type": "title", "label": "运行" },
+    {
+      "type": "title",
+      "label": "运行"
+    },
     {
       "type": "number",
       "key": "dataUpdateInterval",

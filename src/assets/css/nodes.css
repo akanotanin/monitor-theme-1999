@@ -405,3 +405,16 @@ table.nodes th.num .th-btn { justify-content: flex-end; }
 @media (max-width: 760px) {
   .lat-legend { justify-content: flex-start; }
 }
+
+/* 表格首列：节点名可能很长（商店预览里就有），必须在列内截断，不能压到 GROUP 上 */
+table.nodes td:first-child { overflow: hidden; }
+table.nodes .name-cell { min-width: 0; }
+table.nodes .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+table.nodes .name-cell .flag { flex: none; }
+
+/* 一个分组都没有时整行收起（[hidden] 要压过 .groups 的 display:flex） */
+.groups[hidden] { display: none; }

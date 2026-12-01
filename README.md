@@ -3,12 +3,12 @@
 **给极简探针（Monitor）做的一张 Windows 98 桌面。** 青色底、银色窗、海军蓝标题栏——
 每台服务器是一扇小窗口，四条分段进度条一眼看清负载，点开是一张五个选项卡的属性对话框。
 
-纯静态、零依赖、零 CDN，主题包 532 KB，`README` 里没有一处需要联网才能看懂的图。
+纯静态、零依赖、零 CDN，主题包 531 KB，`README` 里没有一处需要联网才能看懂的图。
 
 [![license](https://img.shields.io/badge/license-MIT-1c1b18)](LICENSE)
-[![version](https://img.shields.io/badge/version-2.0.0-0b2a6b)](https://github.com/akanotanin/monitor-theme-1999/releases)
+[![version](https://img.shields.io/badge/version-2.0.1-0b2a6b)](https://github.com/akanotanin/monitor-theme-1999/releases)
 [![dependencies](https://img.shields.io/badge/dependencies-0-2f7a3a)](#工程)
-[![package](https://img.shields.io/badge/package-532%20KB-96650a)](https://github.com/akanotanin/monitor-theme-1999/releases/latest)
+[![package](https://img.shields.io/badge/package-531%20KB-96650a)](https://github.com/akanotanin/monitor-theme-1999/releases/latest)
 
 ![Monitor 1999 桌面预览](preview.png)
 
@@ -63,6 +63,10 @@
 **方式二：从 GitHub 更新（已装过的情况）**
 
 主题卡片上点「从 GitHub 更新」即可。Hub 会拉取最新 Release 的 `theme.tar.gz`。
+
+> 从 2.0.0 升级到 2.0.1 时如果打开还是旧界面：2.0.0 的资源没有内容指纹，浏览器可能按
+> `immutable` 缓存了旧 JS。2.0.1 起资源地址带 `?v=` 指纹，更新后自动换新；过渡期按一次
+> `Ctrl/Cmd + Shift + R` 即可。
 
 **方式三：从源码构建**
 
@@ -180,17 +184,17 @@ Hub 后台「主题 → 主题设置」，改完对访客立即生效。
 | | |
 | --- | --- |
 | 运行时依赖 | **0**（无 React、无图表库、无 CDN） |
-| JS | 12 个 ES module，约 78 KB（gzip ≈ 26 KB） |
-| CSS | 约 31 KB（gzip ≈ 7.6 KB） |
+| JS | 11 个 ES module，约 76 KB（gzip ≈ 29 KB） |
+| CSS | 约 32 KB（gzip ≈ 7.9 KB） |
 | 字体 | JetBrains Mono 400 / 500，两档共 182 KB（OFL） |
 | 首屏 | HTML 3.4 KB + CSS + JS，无阻塞脚本；图表按需画 |
-| 主题包 | 532 KB（含 `preview.png`），29 项，附 sha256 |
+| 主题包 | 531 KB（含 `preview.png`），29 项，附 sha256 |
 | 浏览器 | 支持 ES modules、canvas、`AbortController` 的现代浏览器 |
 
 **用到的命令**
 
 ```bash
-npm run preview        # 起本地桩 hub（含演示数据与桩汇率接口）：http://127.0.0.1:5199
+npm run preview        # 先构建 dist/，再起本地桩 hub（含演示数据与桩汇率接口）：http://127.0.0.1:5199
 npm run shot           # 用本机 Chrome 重拍 shots/ 里的截图
 npm run preview-image  # 生成 preview.png（主题卡片缩略图）
 npm run package        # 构建 dist/ 并打包 release/theme.tar.gz + sha256
@@ -199,13 +203,13 @@ npm run package        # 构建 dist/ 并打包 release/theme.tar.gz + sha256
 **目录**
 
 ```
-index.html              桌面 + 窗口外壳
-theme.json              主题清单与 14 项设置
-assets/css/             base.css（桌面/窗口/菜单/工具条/页脚）+ nodes.css（卡片/表格/对话框）
-assets/js/main.js       状态、轮询、视图、菜单、跑马灯、汇率调度、快捷键
-assets/js/lib/          api / format / money / fx / node / dom（纯函数）
-assets/js/view/         grid / table / dialog / charts（手写 canvas）
-assets/fonts/           JetBrains Mono（子集见 THIRD-PARTY.md）
+src/index.html          桌面 + 窗口外壳（构建时复制到 dist/index.html）
+src/assets/css/         base.css（桌面/窗口/菜单/工具条/页脚）+ nodes.css（卡片/表格/对话框）
+src/assets/js/main.js   状态、轮询、视图、菜单、跑马灯、汇率调度、快捷键
+src/assets/js/lib/      api / format / money / fx / node / dom（纯函数）
+src/assets/js/view/     grid / table / dialog / charts（手写 canvas）
+src/assets/fonts/       JetBrains Mono（子集见 THIRD-PARTY.md）
+theme.json              主题清单与 14 项设置（根目录，构建时一并进 dist/）
 tools/                  本地桩 hub、截图、预览图（不打进主题包）
 scripts/build.mjs       dist/ = 复制 + 自检
 scripts/package.mjs     theme.tar.gz + sha256
@@ -216,6 +220,8 @@ data/nodes.json         演示数据（48 台，6 个分组）
 
 - 实时数据在 DOM 上**打补丁**而不是整块重渲染：只有值变了的节点会改文本/宽度，卡片不重建，
   进度条的过渡不会每次从头播；
+- **资源带内容指纹**：构建时给 `index.html` / CSS `url()` / JS `import` 里的每个本地资源加 `?v=<构建指纹>`。
+  hub 对 `dist/assets/` 下的一切回 `immutable` 缓存一年，文件名不变的话老访客会一直跑旧 JS——指纹一换，地址就换；
 - 图表是 8 KB 的手写 canvas，Y 轴刻度按 4 等分取整（不出现 `188ms` 这种刻度）；
 - 窗口边框用两个 box-shadow 变量（`--bevel-out` / `--bevel-in`）做出 Win98 的 3D 斜面，
   再叠一层硬阴影当桌面投影；没有一张贴图。

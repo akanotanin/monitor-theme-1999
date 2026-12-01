@@ -13,6 +13,12 @@ import { extname, join, normalize } from 'node:path'
 
 const PORT = Number(process.argv[2] || 5199)
 const ROOT = process.cwd()
+// 只伺服构建产物：npm run preview 会先跑一遍 build。
+const DIST = join(ROOT, 'dist')
+if (!existsSync(join(DIST, 'index.html'))) {
+  console.error('没有 dist/：先跑 npm run build（npm run preview 会自动构建）')
+  process.exit(1)
+}
 const NODES = JSON.parse(readFileSync(join(ROOT, 'data/nodes.json'), 'utf8')).nodes
 
 const CONFIG = existsSync(join(ROOT, 'data/config.json'))
@@ -147,8 +153,8 @@ const server = createServer((req, res) => {
   if (path === '/__quit') { res.end('bye'); setTimeout(() => process.exit(0), 50); return }
 
   // 静态：把 / 映射到 index.html
-  let file = join(ROOT, normalize(path === '/' ? '/index.html' : path))
-  if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end() }
+  let file = join(DIST, normalize(path === '/' ? '/index.html' : path))
+  if (!file.startsWith(DIST)) { res.writeHead(403); return res.end() }
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
   if (!existsSync(file)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('404 ' + path) }
   res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' })

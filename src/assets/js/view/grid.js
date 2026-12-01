@@ -89,8 +89,8 @@ export function updateCard(el, node, ctx) {
   setMeter(ui.meters.disk, d.disk);
   setMeter(ui.meters.traffic, d.traffic);
 
-  ui.netDown.textContent = rate(d.rx, d.base);
-  ui.netUp.textContent = rate(d.tx, d.base);
+  ui.netDown.textContent = rate(d.rx);
+  ui.netUp.textContent = rate(d.tx);
   ui.totalDown.textContent = bytes(d.totalRx, d.base);
   ui.totalUp.textContent = bytes(d.totalTx, d.base);
 

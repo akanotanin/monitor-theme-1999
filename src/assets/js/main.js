@@ -208,10 +208,12 @@ function buildOverview() {
 }
 
 function renderChrome() {
-  const list = S.nodes;
+  // 概览、状态栏、成本都跟着选中的分组走（切了分组就只算这组），跑马灯仍是全站告警。
+  const scoped = S.group === null ? S.nodes : S.nodes.filter((n) => (n.group || "") === S.group);
+  const list = scoped;
   const up = list.filter((n) => n.online).length;
   const total = list.length;
-  el.stat.textContent = S.error && !total ? "LINK DOWN" : `${up} UP / ${total}`;
+  el.stat.textContent = S.error && !S.nodes.length ? "LINK DOWN" : `${up} UP / ${total}`;
 
   const syncLamp = S.error ? "bad" : S.lastUpdate ? "ok" : "warn";
   el.syncLamp.className = `lamp tone-${syncLamp}`;
@@ -231,7 +233,8 @@ function renderChrome() {
   const down = list.reduce((sum, n) => sum + (n.online && n.metrics ? n.metrics.net_rx : 0), 0);
   const upRate = list.reduce((sum, n) => sum + (n.online && n.metrics ? n.metrics.net_tx : 0), 0);
 
-  setCell("nodes", String(total), `${new Set(S.nodes.map((n) => n.group).filter(Boolean)).size} groups`);
+  const groups = new Set(scoped.map((n) => n.group).filter(Boolean)).size;
+  setCell("nodes", String(total), S.group === null ? `${groups} groups` : `of ${S.nodes.length} total`);
   setCell("online", String(up), total ? `${Math.round((up / total) * 100)}% up` : "");
   setCell("cpu", cpu === null ? "—" : F.pct(cpu), cpu === null ? "" : "across online", cpu === null ? null : F.tone(cpu));
   setCell("ram", ram === null ? "—" : F.pct(ram), "", ram === null ? null : F.tone(ram));
@@ -259,7 +262,7 @@ function renderChrome() {
     : "COST HIDDEN";
   el.stCost.title = showCost ? `汇率：${fxDescription()}` : "";
 
-  renderTicker(list);
+  renderTicker(S.nodes);
 }
 
 function setCell(key, value, sub, tone = null) {
@@ -334,11 +337,15 @@ function groupList(nodes) {
 
 function renderGroups() {
   const tabs = [{ key: null, label: "全部", count: S.nodes.length }, ...groupList(S.nodes)];
+  // 一个分组都没有时，整行收起：页面和没有分组功能时一样，不留一枚孤零零的「全部」。
+  const hasGroups = tabs.length > 1;
+  el.groups.hidden = !hasGroups;
   const sig = tabs.map((t) => `${t.key}:${t.count}`).join("|");
   if (!S.group || (S.group !== null && !tabs.some((t) => t.key === S.group))) S.group = null;
   if (sig === S.groupsSig) return;
   S.groupsSig = sig;
   clear(el.groups);
+  if (!hasGroups) return;
   for (const tab of tabs) {
     const on = S.group === tab.key;
     el.groups.append(h("button", {
@@ -351,6 +358,7 @@ function renderGroups() {
         S.groupsSig = "";
         S.selected = null;
         renderGroups();
+        renderChrome();
         renderContent(true);
         renderMenus();
       },
@@ -506,13 +514,13 @@ function renderMenus() {
     {
       label: "Go",
       items: [
-        { label: "All nodes", tick: S.group === null, run: () => { S.group = null; S.groupsSig = ""; renderGroups(); renderContent(true); } },
+        { label: "All nodes", tick: S.group === null, run: () => { S.group = null; S.groupsSig = ""; renderGroups(); renderChrome(); renderContent(true); } },
         { sep: true },
         ...groupList(S.nodes).map((g) => ({
           label: g.label,
           hint: String(g.count),
           tick: S.group === g.key,
-          run: () => { S.group = g.key; S.groupsSig = ""; renderGroups(); renderContent(true); },
+          run: () => { S.group = g.key; S.groupsSig = ""; renderGroups(); renderChrome(); renderContent(true); },
         })),
       ],
     },
@@ -693,6 +701,7 @@ function openNode(id) {
     config: S.config,
     rates: effectiveRates(),
     fx: fxDescription(),
+    historyDays: S.me?.history_days ?? 7,
   }, () => {
     S.dialog = null;
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);

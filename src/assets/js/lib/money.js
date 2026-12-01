@@ -19,7 +19,16 @@ export const RATES_AS_OF = "2026-06-01";
 export const SYMBOL = { CNY: "¥", USD: "$", EUR: "€", GBP: "£", JPY: "¥" };
 
 export function cycleDays(cycle) {
-  return CYCLE_DAYS[String(cycle || "").toLowerCase()] ?? CYCLE_DAYS[cycle] ?? 0;
+  const key = String(cycle || "").toLowerCase();
+  if (CYCLE_DAYS[key] !== undefined) return CYCLE_DAYS[key];
+  // hub 1.6 起付款周期还可以写成「<n>m」，n 是月数（1–1200），比如 60m 是五年。
+  // 有名字的长度只会以名字出现，不会出现 12m，所以两条路不会打架。
+  const custom = /^(\d+)m$/.exec(key);
+  if (custom) {
+    const months = Number(custom[1]);
+    if (months >= 1 && months <= 1200) return months * 30;
+  }
+  return 0;
 }
 
 /** 后台「汇率表」里手填的那几行，只返回覆盖项（不含内置值）。 */

@@ -117,8 +117,8 @@ export function updateRow(row, node, ctx) {
   num(row.cells.disk, d.disk);
   num(row.cells.traffic, d.traffic);
 
-  row.cells.rx.textContent = rate(d.rx, d.base);
-  row.cells.tx.textContent = rate(d.tx, d.base);
+  row.cells.rx.textContent = rate(d.rx);
+  row.cells.tx.textContent = rate(d.tx);
   row.cells.rx.title = bytes(d.totalRx, d.base);
   row.cells.tx.title = bytes(d.totalTx, d.base);
 

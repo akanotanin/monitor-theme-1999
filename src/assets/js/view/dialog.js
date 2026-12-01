@@ -14,7 +14,15 @@ const TABS = [
   ["billing", "Billing"],
 ];
 
-const RANGES = [[1, "1H"], [6, "6H"], [24, "24H"]];
+/** 时间范围按站点保留天数生成，不写死（开发文档的口径）：整档位保留，末尾补上保留期本身。 */
+const WINDOWS = [[1, "1H"], [6, "6H"], [24, "24H"], [168, "7D"], [720, "30D"], [2160, "90D"]];
+
+function rangesFor(days) {
+  const whole = Math.max(1, Math.round(Number(days) || 7)) * 24;
+  const label = (hours) => (hours % 24 === 0 ? `${hours / 24}D` : `${hours}H`);
+  // 比某个整档位多不到四分之一时去掉那一档，免得「90 天」「92 天」两个按钮并列。
+  return [...WINDOWS.filter(([hours]) => hours * 1.25 <= whole), [whole, label(whole)]];
+}
 
 /** 探测线路的配色：与主题同一套（海军蓝 / 墨绿 / 砖红），最多四条线。 */
 const PROBE_COLORS = ["#0b2a6b", "#0a6a4a", "#a02a1d", "#7a5a00"];
@@ -22,7 +30,7 @@ const PROBE_COLORS = ["#0b2a6b", "#0a6a4a", "#a02a1d", "#7a5a00"];
 export function openDialog(node, ctx, onClose) {
   const layer = document.getElementById("layer");
   const previous = document.activeElement;
-  const state = { tab: "general", hours: 1, points: [], ping: null, token: 0, charts: {}, lat: {} };
+  const state = { tab: "general", hours: 1, points: [], ping: null, token: 0, charts: {}, lat: {}, ranges: rangesFor(ctx.historyDays) };
 
   const title = h("span", { class: "title-text", id: "dlg-title" }, `${node.name} — Node Properties`);
   const body = h("div", { class: "dlg-body", role: "tabpanel" });
@@ -112,9 +120,9 @@ export function openDialog(node, ctx, onClose) {
     requestAnimationFrame(drawCharts);
   }
 
-  /** 1H / 6H / 24H 那排按钮，Performance 与 Latency 两个选项卡共用。 */
+  /** 1H / 6H / 24H / … 那排按钮，Performance 与 Latency 两个选项卡共用。 */
   function rangeBar() {
-    return h("div", { class: "ranges" }, RANGES.map(([hours, label]) =>
+    return h("div", { class: "ranges" }, state.ranges.map(([hours, label]) =>
       h("button", {
         class: "range" + (state.hours === hours ? " is-on" : ""),
         type: "button",
@@ -249,8 +257,8 @@ export function openDialog(node, ctx, onClose) {
 
     return h("div", {},
       h("div", { class: "stat-row" },
-        big("↓ DOWN", rate(d.rx, d.base), "current"),
-        big("↑ UP", rate(d.tx, d.base), "current"),
+        big("↓ DOWN", rate(d.rx), "current"),
+        big("↑ UP", rate(d.tx), "current"),
         big("MONTH", bytes(d.used, d.base), node.traffic_limit ? `${pct(d.traffic)} 已用` : "无额度")),
       h("div", { class: "chart-box", style: { marginTop: "10px" } },
         h("div", { class: "chart-head" },
@@ -374,7 +382,7 @@ export function openDialog(node, ctx, onClose) {
 
   async function load() {
     const token = ++state.token;
-    body.querySelectorAll(".range").forEach((el, i) => el.classList.toggle("is-on", RANGES[i][0] === state.hours));
+    body.querySelectorAll(".range").forEach((el, i) => el.classList.toggle("is-on", state.ranges[i][0] === state.hours));
     const points = state.hours <= 1 ? 60 : state.hours <= 6 ? 120 : 180;
     // 资源曲线与延迟曲线各发一支：老 hub / 没配探测任务时延迟那支空着，不影响资源图。
     const [metrics, ping] = await Promise.allSettled([
