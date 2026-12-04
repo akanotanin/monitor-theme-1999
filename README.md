@@ -3,14 +3,14 @@
 **给极简探针（Monitor）做的一张 Windows 98 桌面。** 青色底、银色窗、海军蓝标题栏——
 每台服务器是一扇小窗口，四条分段进度条一眼看清负载，点开是一张五个选项卡的属性对话框。
 
-纯静态、零依赖、零 CDN，主题包 531 KB，`README` 里没有一处需要联网才能看懂的图。
+纯静态、零依赖、零 CDN，主题包 1629 KB，`README` 里没有一处需要联网才能看懂的图。
 
 [![license](https://img.shields.io/badge/license-MIT-1c1b18)](LICENSE)
-[![version](https://img.shields.io/badge/version-2.0.1-0b2a6b)](https://github.com/akanotanin/monitor-theme-1999/releases)
+[![version](https://img.shields.io/badge/version-2.1.0-0b2a6b)](https://github.com/akanotanin/monitor-theme-1999/releases)
 [![dependencies](https://img.shields.io/badge/dependencies-0-2f7a3a)](#工程)
-[![package](https://img.shields.io/badge/package-531%20KB-96650a)](https://github.com/akanotanin/monitor-theme-1999/releases/latest)
+[![package](https://img.shields.io/badge/package-1629%20KB-96650a)](https://github.com/akanotanin/monitor-theme-1999/releases/latest)
 
-![Monitor 1999 桌面预览](preview.png)
+![Monitor 1999 桌面预览](preview.png?v=2)
 
 ## 目录
 
@@ -184,7 +184,7 @@ Hub 后台「主题 → 主题设置」，改完对访客立即生效。
 | CSS | 约 32 KB（gzip ≈ 7.9 KB） |
 | 字体 | JetBrains Mono 400 / 500，两档共 182 KB（OFL） |
 | 首屏 | HTML 3.4 KB + CSS + JS，无阻塞脚本；图表按需画 |
-| 主题包 | 531 KB（含 `preview.png`），29 项，附 sha256 |
+| 主题包 | 1629 KB（含 `preview.png`，封面是角色图），29 项，附 sha256 |
 | 浏览器 | 支持 ES modules、canvas、`AbortController` 的现代浏览器 |
 
 **用到的命令**
@@ -192,7 +192,8 @@ Hub 后台「主题 → 主题设置」，改完对访客立即生效。
 ```bash
 npm run preview        # 先构建 dist/，再起本地桩 hub（含演示数据与桩汇率接口）：http://127.0.0.1:5199
 npm run shot           # 用本机 Chrome 重拍 shots/ 里的截图
-npm run preview-image  # 生成 preview.png（主题卡片缩略图）
+npm run preview-image  # 拍一张站点截图当 preview.png（会覆盖角色封面，慎用）
+npm run preview-cover  # 重新生成角色封面 preview.png（tools/preview-cover.mjs，发版用这张）
 npm run package        # 构建 dist/ 并打包 release/theme.tar.gz + sha256
 ```
 

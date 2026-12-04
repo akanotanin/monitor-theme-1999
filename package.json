@@ -1,6 +1,6 @@
 {
   "name": "monitor-theme-1999",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "Monitor 1999 —— 极简探针（Monitor）的 1999 桌面主题：Windows 98 窗口、表格优先、状态跑马灯、可选 CRT 扫描线。",
@@ -11,6 +11,7 @@
     "shot": "node tools/shot.mjs",
     "preview-image": "node tools/preview.mjs",
     "build": "node scripts/build.mjs",
-    "package": "node scripts/package.mjs"
+    "package": "node scripts/package.mjs",
+    "preview-cover": "node tools/preview-cover.mjs"
   }
 }
