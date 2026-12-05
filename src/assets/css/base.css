@@ -156,6 +156,8 @@ button, input { font: inherit; color: inherit; }
   z-index: 40;
 }
 .menu-popup[hidden] { display: none; }
+/* hidden 属性要压过 .ticker / .groups 自己的 display（否则 showTicker=false 只是把属性挂上去，条还看得见） */
+.ticker[hidden] { display: none; }
 .menu-row {
   display: flex; align-items: center; gap: 10px;
   width: 100%; height: 22px; padding: 0 8px;
@@ -166,7 +168,6 @@ button, input { font: inherit; color: inherit; }
 .menu-row .tick { width: 10px; font-family: var(--mono); font-size: 11px; }
 .menu-row .hint { margin-left: auto; opacity: 0.55; font-family: var(--mono); font-size: 10px; }
 .menu-sep { height: 1px; margin: 3px 4px; background: var(--lo); border-bottom: 1px solid var(--hi); }
-.menu-label { padding: 4px 8px 2px; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
 
 /* ───────────────────────────────────────────────────────────── toolbar */
 
@@ -434,12 +435,12 @@ button, input { font: inherit; color: inherit; }
   text-transform: uppercase;
   text-decoration: none;
   color: #fff;
-  background: #1c1b18;
+  background: var(--dark);
   box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.25), inset -1px -1px 0 rgba(0, 0, 0, 0.5);
 }
 .badge.b-html { background: #1b3a8a; }
 .badge.b-css { background: #4b2a6b; }
-.badge.b-now { background: #0b6a6a; }
+.badge.b-now { background: var(--desktop); }
 .badge.b-mon { background: #7a2418; }
 .badge b { color: #ffe14d; }
 

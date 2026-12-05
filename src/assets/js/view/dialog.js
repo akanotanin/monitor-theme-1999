@@ -1,10 +1,10 @@
 /** 详情：一扇 1999 年的「属性」对话框，五个选项卡。 */
 import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
-import { bytes, rate, pct, uptime, ago, hhmm, monthDay } from "../lib/format.js";
+import { bytes, rate, pct, uptime, ago, axisClock } from "../lib/format.js";
 import { derived, statusOf, normalizePing, probeStats } from "../lib/node.js";
 import * as M from "../lib/money.js";
-import { drawChart, niceAxis, niceMax } from "./charts.js";
+import { drawChart, niceAxis } from "./charts.js";
 
 const TABS = [
   ["general", "General"],
@@ -30,18 +30,21 @@ const PROBE_COLORS = ["#0b2a6b", "#0a6a4a", "#a02a1d", "#7a5a00"];
 export function openDialog(node, ctx, onClose) {
   const layer = document.getElementById("layer");
   const previous = document.activeElement;
-  const state = { tab: "general", hours: 1, points: [], ping: null, token: 0, charts: {}, lat: {}, ranges: rangesFor(ctx.historyDays) };
+  const state = { tab: "general", hours: 1, points: [], ping: null, token: 0, charts: {}, lat: {}, ranges: rangesFor(ctx.historyDays), clockFor: axisClock(1) };
 
   const title = h("span", { class: "title-text", id: "dlg-title" }, `${node.name} — Node Properties`);
-  const body = h("div", { class: "dlg-body", role: "tabpanel" });
-  const tabs = h("div", { class: "dlg-tabs", role: "tablist" });
+  const body = h("div", { class: "dlg-body", role: "tabpanel", id: "dlg-panel", "aria-labelledby": "dlg-title" });
+  const tabs = h("div", { class: "dlg-tabs", role: "tablist", "aria-label": "详情分类", tabindex: "-1" });
 
   const tabButtons = TABS.map(([key, label]) => {
     const btn = h("button", {
       class: "dlg-tab" + (key === state.tab ? " is-on" : ""),
       role: "tab",
+      id: `dlg-tab-${key}`,
       type: "button",
       "aria-selected": String(key === state.tab),
+      "aria-controls": "dlg-panel",
+      tabindex: key === state.tab ? "0" : "-1",
       onclick: () => select(key),
     }, label);
     tabs.append(btn);
@@ -53,8 +56,8 @@ export function openDialog(node, ctx, onClose) {
       h("span", { class: "titlebar-icon", "aria-hidden": "true" }, "◆"),
       title,
       h("span", { class: "dlg-btns" },
-        h("button", { class: "dlg-btn", title: "折叠", onclick: () => dlg.classList.toggle("is-min") }, "_"),
-        h("button", { class: "dlg-btn", title: "放大", onclick: () => dlg.classList.toggle("is-max") }, "□"),
+        h("button", { class: "dlg-btn", title: "折叠", "aria-label": "折叠", onclick: () => dlg.classList.toggle("is-min") }, "_"),
+        h("button", { class: "dlg-btn", title: "放大", "aria-label": "放大", onclick: () => dlg.classList.toggle("is-max") }, "□"),
         h("button", { class: "dlg-btn", title: "关闭", "aria-label": "关闭", onclick: () => close() }, "✕"))),
     tabs,
     body,
@@ -72,7 +75,9 @@ export function openDialog(node, ctx, onClose) {
       const on = t.key === key;
       t.btn.classList.toggle("is-on", on);
       t.btn.setAttribute("aria-selected", String(on));
+      t.btn.tabIndex = on ? 0 : -1;
     }
+    body.setAttribute("aria-labelledby", `dlg-tab-${key}`);
     render();
   }
 
@@ -81,6 +86,8 @@ export function openDialog(node, ctx, onClose) {
     layer.replaceChildren();
     document.documentElement.style.overflow = "";
     document.removeEventListener("keydown", onKey, true);
+    ro.disconnect();
+    window.removeEventListener("resize", relayout);
     if (previous && previous.focus) previous.focus();
     onClose?.();
   }
@@ -108,6 +115,21 @@ export function openDialog(node, ctx, onClose) {
 
   document.addEventListener("keydown", onKey, true);
 
+  // tablist 的方向键：焦点在任一 tab 时用左右键切换，符合 ARIA tabs 的键盘约定。
+  tabs.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    const i = tabButtons.findIndex((t) => t.btn === document.activeElement);
+    if (i < 0) return;
+    event.preventDefault();
+    const last = tabButtons.length - 1;
+    const next = event.key === "Home" ? 0
+      : event.key === "End" ? last
+        : event.key === "ArrowRight" ? (i + 1) % tabButtons.length
+          : (i - 1 + tabButtons.length) % tabButtons.length;
+    select(tabButtons[next].key);
+    tabButtons[next].btn.focus();
+  });
+
   /* ── tab bodies ─────────────────────────────────────────────── */
 
   function render() {
@@ -120,12 +142,21 @@ export function openDialog(node, ctx, onClose) {
     requestAnimationFrame(drawCharts);
   }
 
+  // 折叠/放大/窗口尺寸变化都会改变 canvas 的 CSS 宽度，位图不跟着重算就是拉伸模糊。
+  const relayout = () => requestAnimationFrame(drawCharts);
+  const ro = new ResizeObserver(relayout);
+  ro.observe(dlg);
+  for (const btn of dlg.querySelectorAll(".dlg-btn")) btn.addEventListener("click", relayout);
+  window.addEventListener("resize", relayout);
+
   /** 1H / 6H / 24H / … 那排按钮，Performance 与 Latency 两个选项卡共用。 */
   function rangeBar() {
     return h("div", { class: "ranges" }, state.ranges.map(([hours, label]) =>
       h("button", {
         class: "range" + (state.hours === hours ? " is-on" : ""),
         type: "button",
+        // 只靠 is-on 的底色表达档位，读屏完全听不出来；补 aria-pressed。
+        "aria-pressed": String(state.hours === hours),
         onclick: () => { state.hours = hours; load(); },
       }, label)));
   }
@@ -298,8 +329,7 @@ export function openDialog(node, ctx, onClose) {
 
   function drawCharts() {
     const points = state.points;
-    const isLong = state.hours > 24;
-    const xFormat = (ts) => (isLong ? monthDay(ts) : hhmm(ts));
+    const xFormat = state.clockFor;
 
     if (state.tab === "perf") {
       drawInto("cpu", points.map((p) => ({ ts: p.ts, v: p.cpu })), state.charts.cpu.yMax, state.charts.cpu.yFormat, xFormat);
@@ -382,7 +412,12 @@ export function openDialog(node, ctx, onClose) {
 
   async function load() {
     const token = ++state.token;
-    body.querySelectorAll(".range").forEach((el, i) => el.classList.toggle("is-on", state.ranges[i][0] === state.hours));
+    body.querySelectorAll(".range").forEach((el, i) => {
+      const on = state.ranges[i][0] === state.hours;
+      el.classList.toggle("is-on", on);
+      el.setAttribute("aria-pressed", String(on));
+    });
+    state.clockFor = axisClock(state.hours);
     const points = state.hours <= 1 ? 60 : state.hours <= 6 ? 120 : 180;
     // 资源曲线与延迟曲线各发一支：老 hub / 没配探测任务时延迟那支空着，不影响资源图。
     const [metrics, ping] = await Promise.allSettled([

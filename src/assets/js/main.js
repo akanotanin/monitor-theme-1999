@@ -3,13 +3,17 @@ import { api } from "./lib/api.js";
 import { h, clear, store, debounce } from "./lib/dom.js";
 import * as F from "./lib/format.js";
 import * as M from "./lib/money.js";
-import { derived, sortValue, normalizePing } from "./lib/node.js";
+import { derived, sortValue, normalizePing, pickProbes } from "./lib/node.js";
 import { readFx, fetchFx, saveFx, isFresh, mergeRates, fxLabel } from "./lib/fx.js";
 import { createCard, updateCard } from "./view/grid.js";
 import { createTable, updateRow } from "./view/table.js";
 import { openDialog } from "./view/dialog.js";
 
 const SHORT = "1999";
+/** 版本号只在 About 里露一次；构建时由 scripts/build.mjs 从 theme.json 注入。 */
+const VERSION = "__THEME_VERSION__";
+/** 汇率接口失败后的冷却时长：失败一次就等半小时再试，别跟着 3 秒的轮询重发。 */
+const FX_RETRY_MS = 30 * 60 * 1000;
 const DEFAULTS = {
   accentColor: "navy",
   defaultViewMode: "grid",
@@ -52,6 +56,8 @@ const S = {
   fx: readFx(),
   fxLoading: false,
   fxError: null,
+  fxRetryAt: 0,
+  menu: { close: null },
 };
 
 const el = {
@@ -89,7 +95,6 @@ const overviewRefs = new Map();
 
 async function boot() {
   document.documentElement.dataset.accent = "navy";
-  document.body.classList.toggle("crt", S.crt);
   buildOverview();
   bindChrome();
   bindKeyboard();
@@ -101,11 +106,38 @@ async function boot() {
   if (me?.site_name) el.site.textContent = me.site_name;
   if (me?.site_name) document.title = `${me.site_name} — Monitor 1999`;
   document.documentElement.dataset.accent = S.config.accentColor || "navy";
-  if (!store.get("1999:view")) S.view = S.config.defaultViewMode === "table" ? "table" : "grid";
+  applyInitialView();
+  applyInitialCrt();
+  syncViewButtons();
   el.crt.setAttribute("aria-pressed", String(S.crt));
   el.ticker.hidden = S.config.showTicker === false;
   bindCounters();
   tick();
+}
+
+/** 访客在工具条上按过就以访客为准（1999:view / 1999:crt），否则用站长设置。 */
+function applyInitialView() {
+  const saved = store.get("1999:view");
+  // 只认这两个值：localStorage 里可能是旧版本写的、手改的、或别的主题留下的脏值，
+  // 直接拿来当 S.view 会让两个 seg 按钮都不高亮、视图和按钮对不上。
+  if (saved === "grid" || saved === "table") S.view = saved;
+  else S.view = S.config.defaultViewMode === "table" ? "table" : "grid";
+}
+
+/** crtEffect 是初始值：访客点过 CRT 按钮后，localStorage 里的选择优先。 */
+function applyInitialCrt() {
+  const saved = store.get("1999:crt");
+  if (saved !== null) S.crt = saved === "1";
+  else S.crt = S.config.crtEffect === true;
+  document.body.classList.toggle("crt", S.crt);
+}
+
+function syncViewButtons() {
+  for (const btn of document.querySelectorAll(".seg-btn")) {
+    const on = btn.dataset.view === S.view;
+    btn.classList.toggle("is-on", on);
+    btn.setAttribute("aria-pressed", String(on));
+  }
 }
 
 function bindCounters() {
@@ -179,16 +211,20 @@ async function maybeRefreshFx() {
   if (S.config.ratesAuto === false) return;
   if (S.fxLoading || isFresh(S.fx)) return;
   if (!needsFx(S.nodes)) return;
+  // 失败也要冷却：否则离线/被墙的站点每个轮询都重发一次，注释里承诺的是「每天一次」。
+  if (Date.now() < S.fxRetryAt) return;
   S.fxLoading = true;
   try {
     const entry = await fetchFx({ url: S.config.ratesUrl || undefined });
     S.fx = entry;
     saveFx(entry);
     S.fxError = null;
+    S.fxRetryAt = 0;
     renderChrome();
   } catch (error) {
     // 接口被墙 / CSP 挡 / 超时：留着上一次的值（可能是内置快照），界面不弹错。
     S.fxError = error?.message || "汇率接口不可用";
+    S.fxRetryAt = Date.now() + FX_RETRY_MS;
   } finally {
     S.fxLoading = false;
   }
@@ -242,7 +278,7 @@ function renderChrome() {
   setCell("up", F.rate(upRate), "fleet total");
 
   el.stUpdate.textContent = `LAST UPDATE ${S.lastUpdate ? F.clock(S.lastUpdate) : "—"}`;
-  el.stCount.textContent = `${total} NODES · ${up} UP · ${total - up} DOWN`;
+  el.stCount.textContent = `${total} NODE${total === 1 ? "" : "S"} · ${up} UP · ${total - up} DOWN`;
 
   const rates = effectiveRates();
   const cur = S.config.costCurrency || "CNY";
@@ -256,11 +292,15 @@ function renderChrome() {
     else monthly += m;
     if (r !== null) residual += r;
   }
-  const showCost = S.config.showCostMonthCard !== false || S.config.showCostCard !== false;
-  el.stCost.textContent = showCost
-    ? `${M.money(monthly, cur, rates)}/MO · ${M.money(residual, cur, rates)} RESIDUAL${skipped ? ` · ${skipped} SKIPPED` : ""}`
-    : "COST HIDDEN";
-  el.stCost.title = showCost ? `汇率：${fxDescription()}` : "";
+  const showMonth = S.config.showCostMonthCard !== false;
+  const showResidual = S.config.showCostCard !== false;
+  const parts = [];
+  if (showMonth) parts.push(`${M.money(monthly, cur, rates)}/MO`);
+  if (showResidual) parts.push(`${M.money(residual, cur, rates)} RESIDUAL`);
+  // SKIPPED 只是「每月成本」那一项的口径说明，两个都关掉时不该单独留下一句。
+  if (skipped && (showMonth || showResidual)) parts.push(`${skipped} SKIPPED`);
+  el.stCost.textContent = parts.length ? parts.join(" · ") : "COST HIDDEN";
+  el.stCost.title = parts.length ? `汇率：${fxDescription()}` : "";
 
   renderTicker(S.nodes);
 }
@@ -296,16 +336,39 @@ function renderTicker(list) {
   ].filter(Boolean);
 
   const alarms = parts.length > 0;
-  el.ticker.classList.toggle("is-ok", !alarms);
-  el.tickerLamp.textContent = alarms ? "●" : "✓";
+  // 空站点不是「一切正常」：0 台机器也点亮绿灯会读成「全员在岗」。
+  const empty = list.length === 0;
+  el.ticker.classList.toggle("is-ok", !alarms && !empty);
+  el.tickerLamp.textContent = alarms || empty ? "●" : "✓";
   el.tickerLamp.className = alarms ? "crit" : "";
 
+  // 内容没变就别重写：innerHTML/textContent 每轮重设会重建子节点，把跑马灯动画从头拉起。
   if (alarms) {
-    el.tickerText.innerHTML = parts.join(" &nbsp;▸&nbsp; ");
+    const html = parts.join(" &nbsp;▸&nbsp; ");
+    if (el.tickerText.dataset.html !== html) {
+      el.tickerText.dataset.html = html;
+      el.tickerText.innerHTML = html;
+    }
     el.ticker.title = parts.map((p) => p.replace(/<[^>]+>/g, "")).join(" ▸ ");
+  } else if (empty) {
+    const text = "NO NODES — WAITING FOR THE FIRST REPORT";
+    if (el.tickerText.dataset.html !== "") {
+      el.tickerText.dataset.html = "";
+      el.tickerText.textContent = text;
+    } else if (el.tickerText.textContent !== text) {
+      el.tickerText.textContent = text;
+    }
+    el.ticker.title = "";
   } else {
     const online = list.filter((n) => n.online).length;
-    el.tickerText.textContent = `ALL SYSTEMS NOMINAL — ${list.length} NODES · ${online} ONLINE · ${S.lastUpdate ? "LAST CHECK " + F.clock(S.lastUpdate) : "WAITING"}`;
+    const n = list.length;
+    const text = `ALL SYSTEMS NOMINAL — ${n} NODE${n === 1 ? "" : "S"} · ${online} ONLINE · ${S.lastUpdate ? "LAST CHECK " + F.clock(S.lastUpdate) : "WAITING"}`;
+    if (el.tickerText.dataset.html !== "") {
+      el.tickerText.dataset.html = "";
+      el.tickerText.textContent = text;
+    } else if (el.tickerText.textContent !== text) {
+      el.tickerText.textContent = text;
+    }
     el.ticker.title = "";
   }
 
@@ -341,7 +404,9 @@ function renderGroups() {
   const hasGroups = tabs.length > 1;
   el.groups.hidden = !hasGroups;
   const sig = tabs.map((t) => `${t.key}:${t.count}`).join("|");
-  if (!S.group || (S.group !== null && !tabs.some((t) => t.key === S.group))) S.group = null;
+  // key 为 "" 是「未分组」，与 null（全部）语义不同，不能一起当 falsy 处理。
+  const stillValid = S.group === null || tabs.some((t) => t.key === S.group);
+  if (!stillValid) S.group = null;
   if (sig === S.groupsSig) return;
   S.groupsSig = sig;
   clear(el.groups);
@@ -350,9 +415,8 @@ function renderGroups() {
     const on = S.group === tab.key;
     el.groups.append(h("button", {
       class: "tab" + (on ? " is-on" : ""),
-      role: "tab",
       type: "button",
-      "aria-selected": String(on),
+      "aria-pressed": String(on),
       onclick: () => {
         S.group = tab.key;
         S.groupsSig = "";
@@ -377,9 +441,18 @@ function visible() {
       [n.name, n.group, n.os, n.country, n.cpu_name].filter(Boolean).some((v) => String(v).toLowerCase().includes(query)));
   }
   const dir = S.sort.dir;
+  // 缺数据（Ping 超时 / 无 metrics / 没填到期日）一律沉底，与升降序无关。
+  // 表格 Ping 列显示的是 pickProbes 取出的第一条线路；排序必须用同一个数，否则看着像乱序。
+  const shownPing = (node) => pickProbes(S.pings.get(node.id), S.config.cardPingLines, 1)[0]?.ms ?? null;
   return [...list].sort((a, b) => {
-    const va = sortValue(a, S.sort.key);
-    const vb = sortValue(b, S.sort.key);
+    const va = sortValue(a, S.sort.key, shownPing(a));
+    const vb = sortValue(b, S.sort.key, shownPing(b));
+    const aMissing = va === null;
+    const bMissing = vb === null;
+    if (aMissing || bMissing) {
+      if (aMissing && bMissing) return (a.sort ?? a.id) - (b.sort ?? b.id);
+      return aMissing ? 1 : -1;
+    }
     if (va === vb) return (a.sort ?? a.id) - (b.sort ?? b.id);
     if (typeof va === "string") return va.localeCompare(vb) * dir;
     return (va - vb) * dir;
@@ -438,11 +511,14 @@ function ctx() {
 }
 
 function onSort(key) {
+  // 重排会重建整个表头：焦点若不还回去，键盘用户每按一次排序就掉回 body。
+  const hadFocus = document.activeElement?.closest?.(".th-btn");
   if (S.sort.key === key) S.sort.dir *= -1;
   else S.sort.dir = ["name", "group", "status", "expires"].includes(key) ? 1 : -1;
   S.sort.key = key;
   renderContent(true);
   renderMenus();
+  if (hadFocus) el.content.querySelector(`.th-btn[data-sort="${key}"]`)?.focus();
 }
 
 /* ───────────────────────────────────────────────────────────── pings */
@@ -470,6 +546,11 @@ async function drainPings() {
         S.pingAt.set(id, Date.now());
         const node = S.nodes.find((n) => n.id === id);
         if (!node) return;
+        // 正按 Ping 排序时，新到的读数会改变次序；只更新单元格的话顺序会一直是旧的。
+        if (S.sort.key === "ping") {
+          renderContent(true);
+          return;
+        }
         const card = S.cards.get(id);
         if (card) updateCard(card, node, ctx());
         const row = S.rows.get(id);
@@ -528,7 +609,7 @@ function renderMenus() {
       label: "Help",
       items: [
         { label: "Keyboard shortcuts", run: showAbout },
-        { label: "Design notes", run: () => window.open("README.md", "_blank") },
+        { label: "Design notes", run: () => window.open("https://github.com/akanotanin/monitor-theme-1999#readme", "_blank") },
         { sep: true },
         { label: "Monitor on GitHub", run: () => window.open("https://github.com/monitor-probe/monitor", "_blank") },
       ],
@@ -592,10 +673,7 @@ function renderMenus() {
     el.menubar.append(button, popup);
   }
 
-  document.addEventListener("click", closeMenu);
-  el.menubar.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeMenu();
-  });
+  S.menu.close = closeMenu;
 }
 
 /* ───────────────────────────────────────────────────────────── actions */
@@ -604,9 +682,7 @@ function setView(view) {
   if (S.view === view) return;
   S.view = view;
   store.set("1999:view", view);
-  for (const btn of document.querySelectorAll(".seg-btn")) {
-    btn.classList.toggle("is-on", btn.dataset.view === view);
-  }
+  syncViewButtons();
   S.sig = "";
   renderContent(true);
   renderMenus();
@@ -635,7 +711,7 @@ function showAbout() {
         h("button", { class: "dlg-btn", "aria-label": "关闭", onclick: closeAbout }, "✕"))),
     h("div", { class: "dlg-body" },
       h("div", { class: "about" },
-        h("p", { class: "about-title" }, "Monitor 1999 — v2.0.0"),
+        h("p", { class: "about-title" }, `Monitor 1999 — v${VERSION}`),
         h("p", {}, "极简探针（Monitor）的 1999 桌面主题：Windows 98 窗口、表格优先、状态跑马灯。纯静态、无第三方 CDN、图表零依赖。"),
         h("p", {}, "作者 akanotanin · MIT"),),
       h("div", { class: "section-title" }, "KEYBOARD"),
@@ -669,10 +745,19 @@ function showAbout() {
 
 function bindChrome() {
   for (const btn of document.querySelectorAll(".seg-btn")) {
-    btn.classList.toggle("is-on", btn.dataset.view === S.view);
+    const on = btn.dataset.view === S.view;
+    btn.classList.toggle("is-on", on);
+    btn.setAttribute("aria-pressed", String(on));
     btn.addEventListener("click", () => setView(btn.dataset.view));
   }
   el.crt.addEventListener("click", toggleCrt);
+
+  // 这两个全局监听器只在这里挂一次：renderMenus 每次都会重建按钮，
+  // 若跟渲染绑在一起，切分组/排序一次就多一层，永不解绑。
+  document.addEventListener("click", () => S.menu.close?.());
+  el.menubar.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") S.menu.close?.();
+  });
 
   el.search.addEventListener("input", debounce(() => {
     S.query = el.search.value;
@@ -687,7 +772,7 @@ function bindChrome() {
 
   el.content.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
-    const nodeEl = event.target.closest(".node");
+    const nodeEl = event.target.closest(".node, tr[data-id]");
     if (!nodeEl) return;
     event.preventDefault();
     openNode(Number(nodeEl.dataset.id));
@@ -711,9 +796,17 @@ function openNode(id) {
 
 function bindKeyboard() {
   document.addEventListener("keydown", (event) => {
+    // 详情对话框是模态：键盘只归它自己管，否则「2」会把背后的视图切走并写进 localStorage。
+    if (!el.layer.hidden) return;
     const typing = event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
     if (typing) {
-      if (event.key === "Escape") event.target.blur();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        el.search.value = "";
+        S.query = "";
+        el.search.blur();
+        renderContent(true);
+      }
       return;
     }
     if (event.key === "/") {

@@ -50,14 +50,40 @@ export function clock(ts) {
   return [d.getHours(), d.getMinutes(), d.getSeconds()].map((v) => String(v).padStart(2, "0")).join(":");
 }
 
+/**
+ * hub 的历史序列里 `ts` 是 **Unix 秒**（`db.rs` 直接吐 SQL 的整数秒），
+ * 而 `new Date()` 要毫秒——传秒进去会被当成 1970 年，五个刻度全落同一天，
+ * 就是「1H 到 30D 底部都写 03:01」的那条 bug。这里统一乘 1000。
+ */
+const toDate = (ts) => new Date(Number(ts) * 1000);
+
 export function hhmm(ts) {
-  const d = new Date(ts);
+  const d = toDate(ts);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+/** 7 天档：只写日号会跨月看不出先后，带上「月/日 时:分」。 */
+export function monthDayTime(ts) {
+  const d = toDate(ts);
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
 export function monthDay(ts) {
-  const d = new Date(ts);
+  const d = toDate(ts);
   return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+/**
+ * 时间轴刻度格式按窗口宽度分档：
+ *   ≤ 1 天   → HH:MM（一天内，钟点足够定位）
+ *   ≤ 7 天   → 月/日 HH:MM（跨天才分得清先后）
+ *   更久     → 月/日
+ * 24H 档首末同为同一钟点是事实正确：窗口两端本来就在一天的两头。
+ */
+export function axisClock(hours) {
+  if (hours <= 24) return hhmm;
+  if (hours <= 168) return monthDayTime;
+  return monthDay;
 }
 
 /** 阈值分档：进度条、延迟、温度共用一套。 */

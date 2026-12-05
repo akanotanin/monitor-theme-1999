@@ -85,16 +85,55 @@ export function drawChart(canvas, series, opts = {}) {
     ctx.fillText(label, left - 5, gy);
   }
 
-  ctx.textAlign = "center";
   ctx.textBaseline = "top";
   const ticks = 4;
+  const marks = [];
   for (let i = 0; i <= ticks; i++) {
     const ts = t0 + ((t1 - t0) * i) / ticks;
     const label = opts.xFormat ? opts.xFormat(ts) : "";
-    if (!label) continue;
-    const tx = x(ts);
+    if (label) marks.push({ i, ts, label });
+  }
+  // 首末刻度贴边（居中会让首个标签压住 y 轴数字、末个被 canvas 边缘裁掉半截）；
+  // 中间居中。窄屏上「月/日 时:分」五个排不下，就隔一个画，首末始终保留。
+  const box = (m) => {
+    const tw = ctx.measureText(m.label).width;
+    if (m.i === 0) return [left, left + tw];
+    if (m.i === ticks) return [left + w - tw, left + w];
+    const mid = x(m.ts);
+    return [mid - tw / 2, mid + tw / 2];
+  };
+  const fits = (set) => {
+    let prev = -Infinity;
+    for (const m of set) {
+      const [a, b] = box(m);
+      if (a < 0 || b > width || a < prev + 3) return false;
+      prev = b;
+    }
+    return set.length > 0;
+  };
+  const span = t1 - t0;
+  const showOne = span <= 0; // 只有一个采样（或全部同刻）时，前后各画一个时间会凭空造出一段跨度。
+  const shown = showOne
+    ? marks.slice(0, 1)
+    : [marks, marks.filter((m) => m.i % 2 === 0), marks.filter((m) => m.i === 0 || m.i === ticks)]
+      .find(fits) ?? marks.slice(0, 1);
+  for (const m of shown) {
+    const [a, b] = box(m);
     ctx.fillStyle = AXIS;
-    ctx.fillText(label, Math.min(width - 14, Math.max(14, tx)), top + h + 5);
+    const text = m.label;
+    if (showOne) {
+      ctx.textAlign = "center";
+      ctx.fillText(text, left + w / 2, top + h + 5);
+    } else if (m.i === 0) {
+      ctx.textAlign = "left";
+      ctx.fillText(text, a, top + h + 5);
+    } else if (m.i === ticks) {
+      ctx.textAlign = "right";
+      ctx.fillText(text, b, top + h + 5);
+    } else {
+      ctx.textAlign = "center";
+      ctx.fillText(text, (a + b) / 2, top + h + 5);
+    }
   }
 
   for (const s of series) {

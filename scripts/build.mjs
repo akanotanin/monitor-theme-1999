@@ -51,6 +51,17 @@ const walk = (dir, out = []) => {
   return out;
 };
 
+// 版本号的单一来源是 theme.json：源码里写 __THEME_VERSION__，构建时替换。
+// 否则 main.js 的 VERSION 常量会和 theme.json 脱节，「关于」里显示上一版。
+const meta = JSON.parse(readFileSync("theme.json", "utf8"));
+for (const file of walk("dist").filter((f) => f.endsWith(".js"))) {
+  const text = readFileSync(file, "utf8");
+  if (text.includes("__THEME_VERSION__")) writeFileSync(file, text.replaceAll("__THEME_VERSION__", meta.version));
+}
+for (const file of walk("dist").filter((f) => f.endsWith(".js"))) {
+  if (readFileSync(file, "utf8").includes("__THEME_VERSION__")) throw new Error(`${file} 里还留着 __THEME_VERSION__`);
+}
+
 // 指纹取所有产物内容的 SHA-256 前 10 位：任何一个文件变了，全站 URL 一起换。
 const digest = createHash("sha256");
 for (const file of walk("dist").sort()) digest.update(file).update(readFileSync(file));

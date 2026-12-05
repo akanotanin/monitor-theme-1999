@@ -1,6 +1,6 @@
 /** 表格视图：1999 年的列表控件。节点多的时候比卡片好使。 */
 import { h } from "../lib/dom.js";
-import { derived, pickProbes, probeCell, statusOf } from "../lib/node.js";
+import { derived, pickProbes, statusOf } from "../lib/node.js";
 import { bytes, rate, latencyTone, tone } from "../lib/format.js";
 
 export const COLUMNS = [
@@ -21,12 +21,15 @@ export const COLUMNS = [
 
 export function createTable(nodes, ctx, sort, onSort) {
   const headRow = h("tr");
-  for (const col of COLUMNS) {
+  // 关掉节点 Ping 后，这一列整列一起收（留一列「—」比不显示更让人以为坏了）。
+  const columns = ctx.config.showNodePing === false ? COLUMNS.filter((c) => c.key !== "ping") : COLUMNS;
+  for (const col of columns) {
     const active = sort.key === col.key;
     const arrow = active ? (sort.dir > 0 ? "▲" : "▼") : "";
     const btn = h("button", {
       class: "th-btn",
       type: "button",
+      "data-sort": col.key,
       "aria-label": `按 ${col.label} 排序`,
       onclick: () => onSort(col.key),
     }, col.label, arrow ? h("span", { class: "arrow" }, arrow) : null);
@@ -40,12 +43,14 @@ export function createTable(nodes, ctx, sort, onSort) {
   const tbody = h("tbody");
   const rows = new Map();
   for (const node of nodes) {
-    const row = buildRow(node, ctx);
+    const row = buildRow(node, ctx, columns);
     rows.set(node.id, row);
     tbody.append(row.el);
   }
 
-  const widths = ["260", "104", "92", "82", "66", "62", "62", "64", "76", "94", "94", "72", "68"];
+  // 列宽与列一一对应；隐藏 Ping 时把它的 72px 也给出去，避免表头与表体各算一套。
+  const WIDTHS = { name: 260, group: 104, status: 92, uptime: 82, load: 66, cpu: 62, mem: 62, disk: 64, traffic: 76, rx: 94, tx: 94, ping: 72, expires: 68 };
+  const widths = columns.map((c) => String(WIDTHS[c.key] ?? 68));
   const cols = h("colgroup", {}, widths.map((w) => h("col", w ? { style: { width: `${w}px` } } : {})));
   headRow.append(h("th", { class: "spacer", scope: "col" }, ""));
   const table = h("table", { class: "nodes" }, cols, h("thead", {}, headRow), tbody);
@@ -53,7 +58,7 @@ export function createTable(nodes, ctx, sort, onSort) {
   return { el, rows };
 }
 
-function buildRow(node, ctx) {
+function buildRow(node, ctx, columns = COLUMNS) {
   const d = derived(node);
   const cells = {};
 
@@ -78,8 +83,7 @@ function buildRow(node, ctx) {
   const el = h("tr", {
     dataset: { id: String(node.id) },
     tabindex: "-1",
-  }, cells.name, cells.group, cells.status, cells.uptime, cells.load, cells.cpu, cells.mem,
-    cells.disk, cells.traffic, cells.rx, cells.tx, cells.ping, cells.expires);
+  }, ...columns.map((c) => cells[c.key]).filter(Boolean));
 
   const row = { el, cells, lamp, name };
   updateRow(row, node, ctx);
@@ -124,9 +128,11 @@ export function updateRow(row, node, ctx) {
 
   const probes = pickProbes(ctx.pings?.get(node.id), ctx.config.cardPingLines, 1);
   const probe = probes[0];
-  row.cells.ping.textContent = probe ? (probe.ms === null ? "TIMEOUT" : `${Math.round(probe.ms)}ms`) : "—";
-  row.cells.ping.title = probe ? `${probe.name} · 丢包 ${probe.loss ?? 0}%` : "无数据";
-  row.cells.ping.style.color = latencyTone(probes[0]?.ms) === "bad" ? "var(--bad)" : "";
+  if (row.cells.ping) {
+    row.cells.ping.textContent = probe ? (probe.ms === null ? "TIMEOUT" : `${Math.round(probe.ms)}ms`) : "—";
+    row.cells.ping.title = probe ? `${probe.name} · 丢包 ${probe.loss ?? 0}%` : "无数据";
+    row.cells.ping.style.color = latencyTone(probes[0]?.ms) === "bad" ? "var(--bad)" : "";
+  }
 
   const left = node.expires_in;
   if (Number.isFinite(left)) {

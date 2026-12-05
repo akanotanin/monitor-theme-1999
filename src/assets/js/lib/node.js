@@ -93,22 +93,29 @@ export function probeStats(points) {
   return { min: values[0], max: values[values.length - 1], avg, p50: at(0.5), p99: at(0.99) };
 }
 
-/** 排序：线上优先，缺数据的沉底。 */
-export function sortValue(node, key) {
+/**
+ * 排序键。缺数据一律返回 `null`（由调用方统一沉底），
+ * 不要用 -1 / 1e9 这类魔法数——升序时 -1 会把「没有数据」的节点顶到最前。
+ */
+export function sortValue(node, key, pingMs = null) {
   const d = derived(node);
   switch (key) {
     case "name": return node.name.toLowerCase();
     case "group": return (node.group || "￣").toLowerCase();
-    case "status": return node.online ? 0 : 1;
-    case "uptime": return d.uptime ?? -1;
-    case "load": return Array.isArray(d.load) ? d.load[0] : -1;
-    case "cpu": return d.cpu ?? -1;
-    case "mem": return d.mem ?? -1;
-    case "disk": return d.disk ?? -1;
-    case "traffic": return d.traffic ?? -1;
-    case "rx": return d.rx ?? -1;
-    case "tx": return d.tx ?? -1;
-    case "expires": return Number.isFinite(node.expires_in) ? node.expires_in : 1e9;
+    // 与 pill 的三色一致：ONLINE(绿) → NO DATA(灰) → OFFLINE(红)，
+    // 只按 online 二分会让「在线但没数据」和「在线有数据」混排，看着像没排。
+    case "status": return node.online ? (node.metrics ? 0 : 1) : 2;
+    case "uptime": return Number.isFinite(d.uptime) ? d.uptime : null;
+    case "load": return Array.isArray(d.load) && Number.isFinite(d.load[0]) ? d.load[0] : null;
+    case "cpu": return Number.isFinite(d.cpu) ? d.cpu : null;
+    case "mem": return Number.isFinite(d.mem) ? d.mem : null;
+    case "disk": return Number.isFinite(d.disk) ? d.disk : null;
+    case "traffic": return Number.isFinite(d.traffic) ? d.traffic : null;
+    case "rx": return Number.isFinite(d.rx) ? d.rx : null;
+    case "tx": return Number.isFinite(d.tx) ? d.tx : null;
+    // 表格「Ping」列显示的是第一条线路的最近往返，排序必须用同一个数，否则看着像乱序。
+    case "ping": return Number.isFinite(pingMs) ? pingMs : null;
+    case "expires": return Number.isFinite(node.expires_in) ? node.expires_in : null;
     default: return node.sort ?? node.id;
   }
 }

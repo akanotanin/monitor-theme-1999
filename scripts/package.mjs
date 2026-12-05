@@ -25,7 +25,9 @@ for (const need of ["theme.json", "LICENSE", "THIRD-PARTY.md", "preview.png", "d
 
 const versioned = `release/monitor-theme-${meta.short}-${meta.version}.tar.gz`;
 cpSync("release/theme.tar.gz", versioned);
-const digest = createHash("sha256").update(readFileSync(versioned)).digest("hex");
-writeFileSync(`${versioned}.sha256`, `${digest}  ${versioned.split("/").pop()}\n`);
+const digest = createHash("sha256").update(readFileSync("release/theme.tar.gz")).digest("hex");
+// 写在发布名旁边很容易被人拿去对 theme.tar.gz 校验，而 release 上的 asset 名就是 theme.tar.gz —— 
+// 校验文件里必须写 asset 真名，否则 sha256sum -c 必然 "FAILED open or read"。
+writeFileSync(`${versioned}.sha256`, `${digest}  theme.tar.gz\n`);
 console.log(`主题包：${versioned}（${(statSync(versioned).size / 1024).toFixed(0)} KB，${listing.length} 项）`);
 console.log(`sha256：${digest}`);

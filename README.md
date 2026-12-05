@@ -6,7 +6,7 @@
 纯静态、零依赖、零 CDN，主题包 1629 KB，`README` 里没有一处需要联网才能看懂的图。
 
 [![license](https://img.shields.io/badge/license-MIT-1c1b18)](LICENSE)
-[![version](https://img.shields.io/badge/version-2.1.0-0b2a6b)](https://github.com/akanotanin/monitor-theme-1999/releases)
+[![version](https://img.shields.io/badge/version-2.1.1-0b2a6b)](https://github.com/akanotanin/monitor-theme-1999/releases)
 [![dependencies](https://img.shields.io/badge/dependencies-0-2f7a3a)](#工程)
 [![package](https://img.shields.io/badge/package-1629%20KB-96650a)](https://github.com/akanotanin/monitor-theme-1999/releases/latest)
 

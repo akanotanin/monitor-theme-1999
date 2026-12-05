@@ -4,12 +4,15 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  /* minmax(272px, …) 在 320px 屏上会算出比轨道更宽的内容宽度，卡片右侧被裁；
+     用 min(272px, 100%) 保证再窄的屏也能缩到容器宽度。 */
+  grid-template-columns: repeat(auto-fill, minmax(min(272px, 100%), 1fr));
   gap: 10px;
 }
 
 .node {
   position: relative;
+  min-width: 0;
   background: var(--face);
   border: 1px solid var(--dark);
   box-shadow: var(--hard);
@@ -150,7 +153,7 @@ table.nodes th .arrow { font-family: var(--mono); font-size: 9px; margin-left: 3
 table.nodes td {
   height: 25px; padding: 0 8px;
   border-bottom: 1px solid #eae7df;
-  border-right: 1px solid #f1eee7;
+  border-right: 1px solid var(--hi-2);
   white-space: nowrap;
 }
 table.nodes td.uptime { font-family: var(--mono); font-size: 10.5px; color: var(--ink-dim); }
@@ -190,6 +193,9 @@ table.nodes tbody tr.is-off .name { text-decoration: line-through; text-decorati
 .dlg {
   display: flex; flex-direction: column;
   width: min(880px, 100%);
+  /* 去掉 flex 项目自带的 min-content 下限：否则一张宽表（延迟表 348px）会把整个
+     对话框撑出手机屏，右侧连标题栏按钮都被推到屏幕外。内容超宽改为各自滚动。 */
+  min-width: 0;
   max-height: calc(100vh - 32px);
   background: var(--face);
   border: 2px solid var(--dark);
@@ -353,9 +359,19 @@ table.nodes th.num .th-btn { justify-content: flex-end; }
 .about .about-title { font: 700 13px var(--ui); letter-spacing: 0.04em; color: var(--ink); }
 
 @media (max-width: 760px) {
-  .stat-row { grid-template-columns: 1fr; gap: 6px; }
-  .big-stat { flex-direction: row; align-items: baseline; gap: 8px; }
+  /* grid-auto-flow 仍是 column 的话，模板列数不生效、三个读数各占一条隐式列并把内容挤出框外；
+     改成逐行堆叠（标签 / 数值 / 说明一行读完），窄屏才不会被裁掉。 */
+  .stat-row { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr; gap: 6px; }
+  .big-stat { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
   .big-stat .v { font-size: 15px; }
+  /* 窄屏把标签列收窄，值那一列才有位置；标签缩一档字号，免得「Traffic this month」折行。 */
+  .kv { grid-template-columns: 104px minmax(0, 1fr); }
+  .kv dt { font-size: 9px; letter-spacing: 0.04em; }
+  /* 五个选项卡在 320–360px 上排不进一行，允许换行（否则 Billing 被裁在框外）。 */
+  .dlg-tabs { flex-wrap: wrap; padding: 7px 6px 0; }
+  .dlg-tab { padding: 0 8px; font-size: 10px; }
+  /* 七列在窄屏塞不下时自己横向滚，别把对话框顶宽；宽屏表格放得下，保持原来的裁剪。 */
+  .lat-table { overflow-x: auto; overflow-y: hidden; }
 }
 
 /* ───────────────────────────────────────────────────────────── 延迟选项卡 */
@@ -404,6 +420,13 @@ table.nodes th.num .th-btn { justify-content: flex-end; }
 
 @media (max-width: 760px) {
   .lat-legend { justify-content: flex-start; }
+}
+
+/* 延迟表七列在手机上按原字号要横向滚 26px；收一档内边距与字号，390 宽就能整表放下，
+   更窄的屏才落到 .lat-table 的横向滚动。 */
+@media (max-width: 480px) {
+  .lat-table th { padding: 0 6px; font-size: 8.5px; }
+  .lat-table td { padding: 0 6px; font-size: 9.5px; }
 }
 
 /* 表格首列：节点名可能很长（商店预览里就有），必须在列内截断，不能压到 GROUP 上 */
