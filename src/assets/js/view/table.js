@@ -52,7 +52,6 @@ export function createTable(nodes, ctx, sort, onSort) {
   const WIDTHS = { name: 260, group: 104, status: 92, uptime: 82, load: 66, cpu: 62, mem: 62, disk: 64, traffic: 76, rx: 94, tx: 94, ping: 72, expires: 68 };
   const widths = columns.map((c) => String(WIDTHS[c.key] ?? 68));
   const cols = h("colgroup", {}, widths.map((w) => h("col", w ? { style: { width: `${w}px` } } : {})));
-  headRow.append(h("th", { class: "spacer", scope: "col" }, ""));
   const table = h("table", { class: "nodes" }, cols, h("thead", {}, headRow), tbody);
   const el = h("div", { class: "table-scroll" }, table);
   return { el, rows };

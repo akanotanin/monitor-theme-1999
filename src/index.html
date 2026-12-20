@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="is-booting">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,16 +12,17 @@
 <body>
   <div class="desktop">
     <div class="app-window" id="app">
+      <header class="app-header">
       <div class="titlebar">
         <span class="titlebar-icon" aria-hidden="true">◆</span>
-        <span class="titlebar-title">Monitor 1999</span>
+        <h1 class="titlebar-title">Monitor 1999</h1>
         <span class="titlebar-sep">—</span>
         <span class="titlebar-site" id="site-name">status</span>
         <span class="titlebar-spacer"></span>
         <span class="titlebar-stat" id="titlebar-stat">CONNECTING…</span>
       </div>
 
-      <div class="menubar" id="menubar" role="menubar" aria-label="主菜单"></div>
+      <div class="menubar" id="menubar" role="group" aria-label="主菜单"></div>
 
       <div class="toolbar">
         <div class="seg" role="group" aria-label="视图切换">
@@ -40,18 +41,31 @@
 
       <div class="ticker is-ok" id="ticker">
         <span class="ticker-label"><b id="ticker-lamp">●</b> ALERT</span>
-        <span class="ticker-track"><span id="ticker-text">ESTABLISHING LINK…</span></span>
+        <span class="ticker-track"><span id="ticker-text" role="status" aria-live="polite" aria-atomic="true">ESTABLISHING LINK…</span></span>
       </div>
 
-      <div class="overview" id="overview" aria-label="概览"></div>
+      <div class="overview" id="overview" aria-label="概览">
+        <div class="cell"><span class="cell-label">NODES</span><span class="cell-value">—</span><span class="cell-sub">&nbsp;</span></div>
+        <div class="cell"><span class="cell-label">ONLINE</span><span class="cell-value">—</span><span class="cell-sub">&nbsp;</span></div>
+        <div class="cell"><span class="cell-label">AVG CPU</span><span class="cell-value">—</span><span class="cell-sub">&nbsp;</span></div>
+        <div class="cell"><span class="cell-label">AVG RAM</span><span class="cell-value">—</span><span class="cell-sub">&nbsp;</span></div>
+        <div class="cell"><span class="cell-label">↓ DOWN</span><span class="cell-value">—</span><span class="cell-sub">&nbsp;</span></div>
+        <div class="cell"><span class="cell-label">↑ UP</span><span class="cell-value">—</span><span class="cell-sub">&nbsp;</span></div>
+      </div>
 
       <div class="groups" id="groups" role="group" aria-label="按分组筛选"></div>
+      </header>
 
-      <main class="content" id="content">
-        <div class="empty"><b>Please wait</b>RESOLVING NODES…</div>
+      <main class="content" id="content" aria-busy="true">
+        <div class="grid skel-grid" aria-hidden="true">
+          <div class="node-skel"></div><div class="node-skel"></div><div class="node-skel"></div><div class="node-skel"></div>
+          <div class="node-skel"></div><div class="node-skel"></div><div class="node-skel"></div><div class="node-skel"></div>
+          <div class="node-skel"></div><div class="node-skel"></div><div class="node-skel"></div><div class="node-skel"></div>
+        </div>
+        <p class="sr-only" role="status">正在读取节点…</p>
       </main>
 
-      <div class="statusbar">
+      <div class="statusbar" role="region" aria-label="状态栏">
         <div><span id="st-update">LAST UPDATE —</span></div>
         <div><span id="st-count">— NODES</span></div>
         <div><span id="st-cost">—</span></div>

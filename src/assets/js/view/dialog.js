@@ -32,7 +32,7 @@ export function openDialog(node, ctx, onClose) {
   const previous = document.activeElement;
   const state = { tab: "general", hours: 1, points: [], ping: null, token: 0, charts: {}, lat: {}, ranges: rangesFor(ctx.historyDays), clockFor: axisClock(1) };
 
-  const title = h("span", { class: "title-text", id: "dlg-title" }, `${node.name} — Node Properties`);
+  const title = h("h2", { class: "title-text", id: "dlg-title" }, `${node.name} — Node Properties`);
   const body = h("div", { class: "dlg-body", role: "tabpanel", id: "dlg-panel", "aria-labelledby": "dlg-title" });
   const tabs = h("div", { class: "dlg-tabs", role: "tablist", "aria-label": "详情分类", tabindex: "-1" });
 
@@ -185,7 +185,7 @@ export function openDialog(node, ctx, onClose) {
       ["Country", node.country || "—"],
       ["Status", st.label + (node.online ? "" : ` · ${ago(node.last_seen_ago)}`)],
       ["Uptime", uptime(d.uptime)],
-      ["Last seen", node.last_seen_ago === 0 ? "刚刚" : `${ago(node.last_seen_ago)} 前`],
+      ["Last seen", Number.isFinite(node.last_seen_ago) ? (node.last_seen_ago === 0 ? "刚刚" : `${ago(node.last_seen_ago)} 前`) : "—"],
     ]);
     const right = kv([
       ["CPU", node.cpu_name || "—"],
@@ -217,7 +217,7 @@ export function openDialog(node, ctx, onClose) {
   function perfTab() {
     const d = derived(node);
     const chart = (key, label, color, yMax, yFormat) => {
-      const canvas = h("canvas", { "aria-label": label });
+      const canvas = h("canvas", { role: "img", "aria-label": label });
       const value = h("span", { class: "v" }, "—");
       const box = h("div", { class: "chart-box" },
         h("div", { class: "chart-head" }, h("span", { class: "k" }, label), value), canvas);
@@ -248,7 +248,7 @@ export function openDialog(node, ctx, onClose) {
    * 超时的采样点是 null，画图时断线——不连桥，免得把一段全红看成"很稳"。
    */
   function latTab() {
-    const canvas = h("canvas", { "aria-label": "延迟曲线" });
+    const canvas = h("canvas", { role: "img", "aria-label": "延迟曲线" });
     state.charts.lat = { canvas };
     state.lat.legend = h("div", { class: "lat-legend" });
     state.lat.table = h("div", { class: "lat-table" });
@@ -267,7 +267,7 @@ export function openDialog(node, ctx, onClose) {
   function netTab() {
     const d = derived(node);
     const m = node.metrics ?? {};
-    const canvas = h("canvas", { "aria-label": "网络吞吐" });
+    const canvas = h("canvas", { role: "img", "aria-label": "网络吞吐" });
     state.charts.net = { canvas, color: "#0b2a6b" };
 
     const big = (label, value, sub) => h("div", { class: "big-stat" },
@@ -293,7 +293,10 @@ export function openDialog(node, ctx, onClose) {
         big("MONTH", bytes(d.used, d.base), node.traffic_limit ? `${pct(d.traffic)} 已用` : "无额度")),
       h("div", { class: "chart-box", style: { marginTop: "10px" } },
         h("div", { class: "chart-head" },
-          h("span", { class: "k" }, "THROUGHPUT"), h("span", { class: "v mono" }, "RX / TX")),
+          h("span", { class: "k" }, "THROUGHPUT"),
+          h("span", { class: "lat-legend", "aria-hidden": "true" },
+            h("span", { class: "lat-legend-item" }, h("i", { class: "swatch", style: { background: "#0b2a6b" } }), "RX"),
+            h("span", { class: "lat-legend-item" }, h("i", { class: "swatch", style: { background: "#a02a1d" } }), "TX"))),
         canvas),
       h("div", { class: "cols-2", style: { marginTop: "12px" } }, month, conn));
   }
@@ -338,6 +341,8 @@ export function openDialog(node, ctx, onClose) {
       drawInto("mem", points.map((p) => ({ ts: p.ts, v: p.mem_used && node.mem_total ? (p.mem_used / node.mem_total) * 100 : null })), 100, (v) => `${Math.round(v)}%`, xFormat);
       const lastMem = [...points].reverse().find((p) => Number.isFinite(p.mem_used));
       if (lastMem && node.mem_total) state.charts.mem.value.textContent = pct((lastMem.mem_used / node.mem_total) * 100);
+      state.charts.cpu.canvas.setAttribute("aria-label", lastCpu ? `CPU 使用率历史曲线，最新 ${pct(lastCpu.cpu)}` : "CPU 使用率历史曲线，暂无数据");
+      state.charts.mem.canvas.setAttribute("aria-label", lastMem && node.mem_total ? `内存使用率历史曲线，最新 ${pct((lastMem.mem_used / node.mem_total) * 100)}` : "内存使用率历史曲线，暂无数据");
     }
     if (state.tab === "lat") {
       renderLatency(xFormat);
@@ -351,6 +356,10 @@ export function openDialog(node, ctx, onClose) {
         { points: points.map((p) => ({ ts: p.ts, v: p.net_rx })), color: "#0b2a6b", fill: "rgba(11,42,107,0.10)" },
         { points: points.map((p) => ({ ts: p.ts, v: p.net_tx })), color: "#a02a1d" },
       ], { yMax: max, yFormat: (v) => bytes(v, derived(node).base), xFormat });
+      const lastNet = [...points].reverse().find((p) => Number.isFinite(p.net_rx) || Number.isFinite(p.net_tx));
+      c.canvas.setAttribute("aria-label", lastNet
+        ? `网络吞吐曲线，最新下行 ${rate(lastNet.net_rx)}，上行 ${rate(lastNet.net_tx)}`
+        : "网络吞吐曲线，暂无数据");
     }
   }
 
@@ -374,6 +383,9 @@ export function openDialog(node, ctx, onClose) {
     const values = series.flatMap((s) => s.points.map((p) => p.v)).filter((v) => Number.isFinite(v));
     const max = niceAxis((values.length ? Math.max(...values) : 100) * 1.15);
     drawChart(canvas, series, { yMax: max, yFormat: (v) => `${Math.round(v)}ms`, xFormat });
+    canvas.setAttribute("aria-label", probes.length
+      ? `延迟曲线，${probes.map((probe) => `${probe.name} ${probe.ms === null ? "超时" : `${Math.round(probe.ms)}ms`}`).join("、")}`
+      : "延迟曲线，暂无探测数据");
 
     if (state.lat.table) state.lat.table.replaceChildren(latencyTable(probes));
   }

@@ -52,6 +52,7 @@ const S = {
   sig: "",
   groupsSig: "",
   dialog: null,
+  hashChecked: false,
   /** 每日汇率：缓存里那一份 + 是否正在取 + 上次失败原因（失败静默回落内置值）。 */
   fx: readFx(),
   fxLoading: false,
@@ -179,10 +180,20 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) tick();
 });
 
+// 在地址栏里改 hash（含粘贴深链）不会重载页面：重新尝试按 #/node/<id> 打开。
+window.addEventListener("hashchange", () => {
+  S.hashChecked = false;
+  restoreHash();
+});
+
 function update() {
+  // 首轮数据（成功或失败）到了以后才撤掉加载骨架，并露出状态栏与页脚。
+  document.documentElement.classList.remove("is-booting");
+  el.content.setAttribute("aria-busy", "false");
   renderChrome();
   renderGroups();
   renderContent();
+  restoreHash();
   void maybeRefreshFx();
 }
 
@@ -236,7 +247,7 @@ function buildOverview() {
   clear(el.overview);
   for (const [key, label] of OVERVIEW) {
     const value = h("span", { class: "cell-value" }, "—");
-    const sub = h("span", { class: "cell-sub" }, "");
+    const sub = h("span", { class: "cell-sub" }, "\u00a0");
     el.overview.append(h("div", { class: "cell" },
       h("span", { class: "cell-label" }, label), value, sub));
     overviewRefs.set(key, { value, sub });
@@ -270,15 +281,16 @@ function renderChrome() {
   const upRate = list.reduce((sum, n) => sum + (n.online && n.metrics ? n.metrics.net_tx : 0), 0);
 
   const groups = new Set(scoped.map((n) => n.group).filter(Boolean)).size;
+  const avgSub = online.length ? `across ${online.length} online` : "";
   setCell("nodes", String(total), S.group === null ? `${groups} groups` : `of ${S.nodes.length} total`);
   setCell("online", String(up), total ? `${Math.round((up / total) * 100)}% up` : "");
-  setCell("cpu", cpu === null ? "—" : F.pct(cpu), cpu === null ? "" : "across online", cpu === null ? null : F.tone(cpu));
-  setCell("ram", ram === null ? "—" : F.pct(ram), "", ram === null ? null : F.tone(ram));
+  setCell("cpu", cpu === null ? "—" : F.pct(cpu), cpu === null ? "" : avgSub, cpu === null ? null : F.tone(cpu));
+  setCell("ram", ram === null ? "—" : F.pct(ram), ram === null ? "" : avgSub, ram === null ? null : F.tone(ram));
   setCell("down", F.rate(down), "fleet total");
   setCell("up", F.rate(upRate), "fleet total");
 
   el.stUpdate.textContent = `LAST UPDATE ${S.lastUpdate ? F.clock(S.lastUpdate) : "—"}`;
-  el.stCount.textContent = `${total} NODE${total === 1 ? "" : "S"} · ${up} UP · ${total - up} DOWN`;
+  updateStatusCount();
 
   const rates = effectiveRates();
   const cur = S.config.costCurrency || "CNY";
@@ -310,7 +322,21 @@ function setCell(key, value, sub, tone = null) {
   if (!ref) return;
   ref.value.textContent = value;
   ref.value.className = `cell-value${tone ? ` tone-${tone}` : ""}`;
-  ref.sub.textContent = sub || "";
+  // 空说明也留一个不换行空格：行高不塌，概览卡片高度才稳定。
+  ref.sub.textContent = sub || "\u00a0";
+}
+
+/** 状态栏计数；搜索时把「命中数 / 当前范围总数」写清楚（分组）或只写命中数。 */
+function setCount(list, of = null) {
+  const total = list.length;
+  const up = list.filter((n) => n.online).length;
+  el.stCount.textContent = `${total}${of !== null ? ` OF ${of}` : ""} NODE${total === 1 && of === null ? "" : "S"} · ${up} UP · ${total - up} DOWN`;
+}
+
+/** 统一算「该显示哪一批」的计数：renderChrome（汇率回来后）与 renderContent 都得走同一个口径，否则搜索时会被刷回全站数。 */
+function updateStatusCount(list = visible()) {
+  const scoped = S.group === null ? S.nodes : S.nodes.filter((n) => (n.group || "") === S.group);
+  setCount(list, S.query.trim() ? scoped.length : null);
 }
 
 function renderTicker(list) {
@@ -373,9 +399,12 @@ function renderTicker(list) {
   }
 
   requestAnimationFrame(() => {
-    const track = el.tickerText.parentElement;
+    const span = el.tickerText;
+    const track = span.parentElement;
     if (!track) return;
-    el.ticker.classList.toggle("is-overflow", el.tickerText.scrollWidth > track.clientWidth + 4);
+    // 窄屏/减少动效下文本会换行：高度超过一行也算「溢出」，否则下一轮会把类误摘掉又变回裁切。
+    const wrapped = span.getBoundingClientRect().height > 24;
+    el.ticker.classList.toggle("is-overflow", wrapped || span.scrollWidth > track.clientWidth + 4);
   });
 }
 
@@ -473,6 +502,7 @@ function renderContent(force = false) {
     S.sig = sig;
     rebuild(list);
   }
+  updateStatusCount(list);
   queuePings(list);
 }
 
@@ -484,9 +514,12 @@ function rebuild(list) {
   clear(el.content);
 
   if (!list.length) {
+    const failed = Boolean(S.error) && !S.nodes.length;
     el.content.append(h("div", { class: "empty" },
-      h("b", {}, S.nodes.length ? "No match" : "No nodes"),
-      S.nodes.length ? "没有节点匹配当前筛选，试试改搜索词或切回「全部」。" : "Hub 还没有公开节点。"));
+      h("b", {}, failed ? "Link down" : S.nodes.length ? "No match" : "No nodes"),
+      failed
+        ? `读取节点列表失败（${S.error}），稍后会自动重试；也可以按 F5 立即刷新。`
+        : S.nodes.length ? "没有节点匹配当前筛选，试试改搜索词或切回「全部」。" : "Hub 还没有公开节点。"));
     return;
   }
 
@@ -568,6 +601,8 @@ async function drainPings() {
 
 function renderMenus() {
   clear(el.menubar);
+  let openPopup = null;
+  let openButton = null;
   const menus = [
     {
       label: "File",
@@ -616,25 +651,27 @@ function renderMenus() {
     },
   ];
 
-  let openPopup = null;
-  let openButton = null;
-
-  const closeMenu = () => {
+  const closeMenu = (restoreFocus = false) => {
+    const opener = openButton;
+    if (opener) S.menu.lastButton = opener;
     openPopup?.setAttribute("hidden", "");
     openButton?.setAttribute("aria-expanded", "false");
     openPopup = null;
     openButton = null;
+    if (restoreFocus && opener) opener.focus();
   };
 
-  for (const menu of menus) {
+  menus.forEach((menu, i) => {
     const button = h("button", {
+      id: `menu-btn-${i}`,
       class: "menu-item",
       type: "button",
-      "aria-haspopup": "true",
+      "aria-haspopup": "menu",
       "aria-expanded": "false",
+      "aria-controls": `menu-popup-${i}`,
     }, menu.label);
 
-    const popup = h("div", { class: "menu-popup", hidden: true, role: "menu" });
+    const popup = h("div", { id: `menu-popup-${i}`, class: "menu-popup", hidden: true, role: "menu", "aria-labelledby": `menu-btn-${i}` });
     for (const item of menu.items) {
       if (item.sep) {
         popup.append(h("div", { class: "menu-sep" }));
@@ -647,6 +684,12 @@ function renderMenus() {
         onclick: () => {
           closeMenu();
           item.run?.();
+          // 切视图/排序/开关类动作会重建菜单栏，焦点会掉到 body；还回原来的菜单按钮（打开对话框的除外）。
+          requestAnimationFrame(() => {
+            if (!document.activeElement || document.activeElement === document.body) {
+              document.getElementById(button.id)?.focus();
+            }
+          });
         },
       }, h("span", { class: "tick" }, item.tick ? "✓" : ""), item.label,
         item.hint ? h("span", { class: "hint" }, item.hint) : null));
@@ -670,10 +713,43 @@ function renderMenus() {
       button.click();
     });
 
+    popup.addEventListener("keydown", (event) => {
+      const rows = [...popup.querySelectorAll(".menu-row")];
+      const index = rows.indexOf(document.activeElement);
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        rows[(index + 1) % rows.length]?.focus();
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        rows[(index - 1 + rows.length) % rows.length]?.focus();
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        rows[0]?.focus();
+      } else if (event.key === "End") {
+        event.preventDefault();
+        rows[rows.length - 1]?.focus();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        closeMenu(true);
+      } else if (event.key === "Tab") {
+        event.preventDefault();
+        closeMenu(true);
+      } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        const items = [...el.menubar.querySelectorAll(".menu-item")];
+        const current = items.indexOf(button);
+        const next = items[(current + (event.key === "ArrowRight" ? 1 : -1) + items.length) % items.length];
+        closeMenu();
+        next?.focus();
+        next?.click();
+      }
+    });
+
     el.menubar.append(button, popup);
-  }
+  });
 
   S.menu.close = closeMenu;
+  S.menu.isOpen = () => openPopup !== null;
 }
 
 /* ───────────────────────────────────────────────────────────── actions */
@@ -703,16 +779,21 @@ function toggleTicker() {
 }
 
 function showAbout() {
+  const active = document.activeElement;
+  const opener = S.menu.lastButton;
+  const previous = active instanceof HTMLElement && active.isConnected && active.offsetParent !== null
+    ? active
+    : opener instanceof HTMLElement ? opener : null;
   const dlg = h("div", { class: "dlg", role: "dialog", "aria-modal": "true", "aria-label": "关于" },
     h("div", { class: "dlg-title" },
       h("span", { class: "titlebar-icon", "aria-hidden": "true" }, "◆"),
-      h("span", { class: "title-text" }, "About Monitor 1999"),
+      h("h2", { class: "title-text" }, "About Monitor 1999"),
       h("span", { class: "dlg-btns" },
-        h("button", { class: "dlg-btn", "aria-label": "关闭", onclick: closeAbout }, "✕"))),
+        h("button", { class: "dlg-btn", "aria-label": "关闭", onclick: () => closeAbout() }, "✕"))),
     h("div", { class: "dlg-body" },
       h("div", { class: "about" },
         h("p", { class: "about-title" }, `Monitor 1999 — v${VERSION}`),
-        h("p", {}, "极简探针（Monitor）的 1999 桌面主题：Windows 98 窗口、表格优先、状态跑马灯。纯静态、无第三方 CDN、图表零依赖。"),
+        h("p", {}, "极简探针（Monitor）的 1999 桌面主题：Windows 98 窗口、表格优先、状态跑马灯。纯静态、资源随包、图表零依赖。"),
         h("p", {}, "作者 akanotanin · MIT"),),
       h("div", { class: "section-title" }, "KEYBOARD"),
       h("dl", { class: "kv" },
@@ -722,20 +803,38 @@ function showAbout() {
         h("dt", {}, "Enter"), h("dd", {}, "打开选中节点"),
         h("dt", {}, "Esc"), h("dd", {}, "关闭对话框 / 退出搜索"),
         h("dt", {}, "F5"), h("dd", {}, "立即刷新"))),
-    h("div", { class: "dlg-foot" }, h("button", { class: "btn primary", onclick: closeAbout }, "OK")));
+    h("div", { class: "dlg-foot" }, h("button", { class: "btn primary", onclick: () => closeAbout() }, "OK")));
 
   el.layer.replaceChildren(dlg);
   el.layer.hidden = false;
   document.documentElement.style.overflow = "hidden";
 
-  function closeAbout() {
+  function closeAbout(restoreFocus = true) {
     el.layer.hidden = true;
     el.layer.replaceChildren();
     document.documentElement.style.overflow = "";
     document.removeEventListener("keydown", onKey, true);
+    if (restoreFocus && previous?.isConnected && previous.offsetParent !== null) previous.focus();
   }
   function onKey(event) {
-    if (event.key === "Escape") closeAbout();
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeAbout();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusables = [...dlg.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")]
+      .filter((node) => !node.disabled);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
   document.addEventListener("keydown", onKey, true);
   dlg.querySelector(".btn").focus();
@@ -756,7 +855,7 @@ function bindChrome() {
   // 若跟渲染绑在一起，切分组/排序一次就多一层，永不解绑。
   document.addEventListener("click", () => S.menu.close?.());
   el.menubar.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") S.menu.close?.();
+    if (event.key === "Escape") S.menu.close?.(true);
   });
 
   el.search.addEventListener("input", debounce(() => {
@@ -794,10 +893,23 @@ function openNode(id) {
   history.replaceState(null, "", `#/node/${id}`);
 }
 
+/** `#/node/<id>` 深链：首轮数据回来后打开对应节点；节点不在了就把 hash 清掉。 */
+function restoreHash() {
+  if (S.hashChecked || S.dialog || !el.layer.hidden || S.error || !S.nodes.length) return;
+  S.hashChecked = true;
+  const m = /^#\/node\/(\d+)$/.exec(location.hash);
+  if (!m) return;
+  const id = Number(m[1]);
+  if (S.nodes.some((n) => n.id === id)) openNode(id);
+  else history.replaceState(null, "", location.pathname + location.search);
+}
+
 function bindKeyboard() {
   document.addEventListener("keydown", (event) => {
     // 详情对话框是模态：键盘只归它自己管，否则「2」会把背后的视图切走并写进 localStorage。
     if (!el.layer.hidden) return;
+    // 菜单展开时键盘归菜单（方向键 / Home / End / Esc / Tab 由菜单自己处理），别透传到背景选中节点。
+    if (S.menu.isOpen?.()) return;
     const typing = event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
     if (typing) {
       if (event.key === "Escape") {
@@ -809,6 +921,10 @@ function bindKeyboard() {
       }
       return;
     }
+    // 焦点在按钮/链接/菜单项上时，Enter/Space 归控件自己——不要在选中过节点时顺手把详情弹出来。
+    const onControl = event.target instanceof Element
+      && event.target.closest('button, a[href], [role="button"], [role="tab"], [role="menuitem"], summary, [contenteditable="true"]');
+    if (onControl && (event.key === "Enter" || event.key === " ")) return;
     if (event.key === "/") {
       event.preventDefault();
       el.search.focus();
@@ -842,7 +958,7 @@ function moveSelection(step) {
   if (target) {
     target.classList.add("is-sel");
     target.scrollIntoView({ block: "nearest" });
-    if (target.tagName === "ARTICLE") target.focus({ preventScroll: true });
+    target.focus?.({ preventScroll: true });
   }
 }
 

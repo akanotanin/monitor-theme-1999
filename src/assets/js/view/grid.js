@@ -57,7 +57,8 @@ export function createCard(node, ctx) {
 
   const body = h("div", { class: "node-body" }, meta, meters, net, lat);
   ui.stamp = h("span", { class: "stamp", hidden: true }, "");
-  const el = h("article", {
+  // div 而不是 article：role="button" 在 <article> 上不是合法的 ARIA-in-HTML 组合（axe: aria-allowed-role）。
+  const el = h("div", {
     class: "node" + (node.online ? "" : " is-off"),
     dataset: { id: String(node.id) },
     tabindex: "0",
@@ -107,10 +108,20 @@ export function updateCard(el, node, ctx) {
 
   if (!node.online) {
     ui.stamp.hidden = false;
-    ui.stamp.textContent = `OFFLINE ${ago(node.last_seen_ago)}`;
+    ui.stamp.className = "stamp";
+    ui.stamp.textContent = Number.isFinite(node.last_seen_ago) ? `OFFLINE ${ago(node.last_seen_ago)}` : "OFFLINE";
+  } else if (!node.metrics) {
+    // 在线但还没上报：不给文字的话只剩一个灰灯，卡片看着像「掉数据」；表格里本来就有 NO DATA 药丸。
+    ui.stamp.hidden = false;
+    ui.stamp.className = "stamp is-quiet";
+    ui.stamp.textContent = st.label;
   } else {
     ui.stamp.hidden = true;
+    ui.stamp.className = "stamp";
+    ui.stamp.textContent = "";
   }
+  // 读屏先听到的是这个 label：状态比「节点详情」重要。
+  el.setAttribute("aria-label", `${node.name}，${st.label}，打开节点详情`);
 }
 
 function setMeter(meter, value) {

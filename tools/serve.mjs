@@ -138,7 +138,12 @@ const server = createServer((req, res) => {
     base: 'CNY',
     date: new Date().toISOString().slice(0, 10),
     source: 'ECB (mock)',
-    rates: { USD: 0.1389, EUR: 0.1282, GBP: 0.1101, JPY: 21.8 },
+    rates: {
+      USD: 0.14927, EUR: 0.13938, GBP: 0.11663, JPY: 24.126, HKD: 1.1702, TWD: 4.9418, SGD: 0.19429,
+      AUD: 0.23145, CAD: 0.21546, RUB: 12.4232, KRW: 200.74, THB: 5.0974, PLN: 0.61945, CHF: 0.1296,
+      BRL: 0.84926, NZD: 0.27896, INR: 13.7672, AED: 0.54819, SEK: 1.5763, MYR: 0.62413, PHP: 9.5748,
+      TRY: 7.6692, ZAR: 2.6412,
+    },
   })
   if (path.startsWith('/api/themes/') && path.endsWith('/config')) return json(200, CONFIG)
   const metrics = path.match(/^\/api\/nodes\/(\d+)\/metrics$/)

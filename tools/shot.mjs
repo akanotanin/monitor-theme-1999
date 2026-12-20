@@ -1,13 +1,9 @@
 // 截图：node tools/shot.mjs [url] [前缀]
 // 用本机 Chrome（playwright-core 只负责驱动，不下载浏览器）。
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
-const pw = require("C:/Users/desup/Downloads/Compressed/dsh-tui-setup/.tmp/pw/node_modules/playwright-core");
+import { playwright as pw, CHROME } from "./pw.mjs";
 
 const URL = process.argv[2] || "http://127.0.0.1:5199";
 const PREFIX = process.argv[3] || "shots/v2";
-const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 
 const browser = await pw.chromium.launch({ executablePath: CHROME, headless: true, args: ["--hide-scrollbars"] });
 const errors = [];

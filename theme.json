@@ -2,7 +2,7 @@
   "name": "Monitor 1999",
   "short": "1999",
   "description": "极简探针（Monitor）的 1999 桌面主题：Windows 98 窗口、表格优先、状态跑马灯、可选 CRT 扫描线。",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "author": "akanotanin",
   "url": "https://github.com/akanotanin/monitor-theme-1999",
   "config": [
@@ -145,6 +145,82 @@
         {
           "value": "JPY",
           "label": "JPY（¥）"
+        },
+        {
+          "value": "HKD",
+          "label": "HKD（港币）"
+        },
+        {
+          "value": "TWD",
+          "label": "TWD（新台币）"
+        },
+        {
+          "value": "SGD",
+          "label": "SGD（新加坡元）"
+        },
+        {
+          "value": "AUD",
+          "label": "AUD（澳元）"
+        },
+        {
+          "value": "CAD",
+          "label": "CAD（加元）"
+        },
+        {
+          "value": "RUB",
+          "label": "RUB（卢布）"
+        },
+        {
+          "value": "KRW",
+          "label": "KRW（韩元）"
+        },
+        {
+          "value": "THB",
+          "label": "THB（泰铢）"
+        },
+        {
+          "value": "PLN",
+          "label": "PLN（兹罗提）"
+        },
+        {
+          "value": "CHF",
+          "label": "CHF（瑞士法郎）"
+        },
+        {
+          "value": "BRL",
+          "label": "BRL（雷亚尔）"
+        },
+        {
+          "value": "NZD",
+          "label": "NZD（新西兰元）"
+        },
+        {
+          "value": "INR",
+          "label": "INR（印度卢比）"
+        },
+        {
+          "value": "AED",
+          "label": "AED（迪拉姆）"
+        },
+        {
+          "value": "SEK",
+          "label": "SEK（瑞典克朗）"
+        },
+        {
+          "value": "MYR",
+          "label": "MYR（林吉特）"
+        },
+        {
+          "value": "PHP",
+          "label": "PHP（菲律宾比索）"
+        },
+        {
+          "value": "TRY",
+          "label": "TRY（里拉）"
+        },
+        {
+          "value": "ZAR",
+          "label": "ZAR（兰特）"
         }
       ]
     },
@@ -153,7 +229,7 @@
       "key": "costRates",
       "label": "汇率表",
       "default": "",
-      "help": "留空 = 用每日汇率 / 内置参考值；填了则同名币种优先覆盖。每行 `货币=汇率`（例：USD=7.2）"
+      "help": "留空 = 用每日汇率 / 内置参考值；填了则同名币种优先覆盖。每行 `货币=汇率`（例：USD=6.72）"
     },
     {
       "type": "boolean",
@@ -167,7 +243,7 @@
       "key": "ratesUrl",
       "label": "汇率接口地址",
       "default": "",
-      "help": "留空用内置的 ECB 接口（Frankfurter）。自定义接口需返回 {\"base\":\"CNY\",\"rates\":{...}}，值为 1 CNY 兑多少外币；填同源地址最稳（可绕开 CSP 与跨境网络）"
+      "help": "留空按内置多源依次尝试（open.er-api → jsdelivr currency-api → Frankfurter）。填了则只请求该地址：需返回 1 CNY 兑多少外币的 {\"base\":\"CNY\",\"rates\":{...}}（或 Frankfurter v2 / currency-api 形状）；同源地址最稳（可绕开 CSP 与跨境网络）"
     },
     {
       "type": "title",

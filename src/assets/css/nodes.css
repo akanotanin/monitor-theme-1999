@@ -79,7 +79,12 @@
 .meter[data-tone="warn"] .fill { color: #c08a10; }
 .meter[data-tone="bad"] .fill { color: var(--bad); }
 .node.is-off .fill { color: #a9a49a; }
-.node.is-off .meters, .node.is-off .net-line { opacity: 0.55; }
+.node.is-off .meters .meter-label,
+.node.is-off .meters .meter-value,
+.node.is-off .net-line,
+.node.is-off .net-line b { color: var(--ink-faint); }
+/* 文字不再整体半透明（那会把 5.2:1 压成 ~2.2:1）；只淡化图形（轨道 / 填充）。 */
+.node.is-off .meters .track, .node.is-off .meters .fill { opacity: 0.55; }
 
 .net-line {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -103,9 +108,9 @@
 .lat.is-rows .lat-cell { border-right: 0; padding: 0; display: flex; justify-content: space-between; }
 .lat-name { display: block; font-size: 8.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lat-value { font: 500 10.5px var(--mono); color: var(--ok); font-variant-numeric: tabular-nums; }
-.lat-value.tone-warn { color: #a87400; }
+.lat-value.tone-warn { color: #7a5a00; }
 .lat-value.tone-bad { color: var(--bad); }
-.lat-value.tone-none { color: #9c968a; }
+.lat-value.tone-none { color: var(--ink-faint); }
 
 .stamp {
   position: absolute;
@@ -120,6 +125,7 @@
   transform: rotate(-8deg);
   pointer-events: none;
 }
+.stamp.is-quiet { border-color: var(--ink-dim); color: var(--ink-dim); }
 
 /* ───────────────────────────────────────────────────────────── table */
 
@@ -146,8 +152,6 @@ table.nodes th {
   user-select: none;
 }
 table.nodes th:hover { background: var(--face-2); color: var(--ink); }
-table.nodes th.spacer { border-right: 0; box-shadow: inset 1px 1px 0 var(--hi); }
-table.nodes td.spacer { border-right: 0; }
 table.nodes th.num { text-align: right; }
 table.nodes th .arrow { font-family: var(--mono); font-size: 9px; margin-left: 3px; color: var(--title); }
 table.nodes td {
@@ -164,6 +168,12 @@ table.nodes tbody tr.is-sel td { color: #fff; border-bottom-color: rgba(255, 255
 table.nodes tbody tr.is-sel .pill, table.nodes tbody tr.is-sel .lat-value { color: inherit; }
 table.nodes tbody tr.is-off td { color: var(--ink-faint); }
 table.nodes tbody tr.is-off .name { text-decoration: line-through; text-decoration-color: #c9c3b7; }
+/* 横向滚动时首列吸附：滑到延迟/到期列时节点名还在，不会「看得到数、认不出机」。 */
+table.nodes th:first-child, table.nodes td:first-child { position: sticky; left: 0; z-index: 1; background: var(--paper); }
+table.nodes th:first-child { z-index: 3; background: var(--face); }
+table.nodes th:first-child:hover { background: var(--face-2); }
+table.nodes tbody tr:hover td:first-child { background: #edf2f8; }
+table.nodes tbody tr.is-sel td:first-child { background: var(--title); }
 .name-cell { display: flex; align-items: center; gap: 6px; }
 .name { font-weight: 700; }
 .pill {
@@ -212,7 +222,7 @@ table.nodes tbody tr.is-off .name { text-decoration: line-through; text-decorati
   font-size: 11.5px; font-weight: 700;
   letter-spacing: 0.03em;
 }
-.dlg-title .title-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlg-title .title-text { flex: 1; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; }
 .dlg-btns { display: flex; gap: 2px; }
 .dlg-btn {
   display: grid; place-items: center;
@@ -313,6 +323,14 @@ table.nodes tbody tr.is-off .name { text-decoration: line-through; text-decorati
   .dlg { max-height: calc(100vh - 20px); }
   .dlg-tab { padding: 0 8px; font-size: 10.5px; }
   .table-scroll { max-height: calc(100vh - 380px); }
+  /* 手机上首列 260px 太宽；收窄到 150px 并保持吸附，名字截断有 title。 */
+  table.nodes col:first-child { width: 150px !important; }
+  .content.is-table::before {
+    content: "← 左右滑动查看全部列 →";
+    display: block; padding: 4px 8px;
+    background: var(--face); border-bottom: 1px solid var(--lo);
+    font: 400 9.5px var(--mono); color: var(--ink-dim); text-align: center;
+  }
 }
 
 /* ───────────────────────────────────────────────────────────── odds & ends */
@@ -337,7 +355,7 @@ table.nodes th.num .th-btn { justify-content: flex-end; }
   border: 1px solid var(--dark);
   box-shadow: var(--bevel-out);
 }
-.big-stat .k { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-faint); }
+.big-stat .k { font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); }
 .big-stat .v { font: 500 17px var(--mono); letter-spacing: -0.01em; }
 .big-stat .s { font-size: 9.5px; color: var(--ink-dim); }
 
@@ -441,3 +459,20 @@ table.nodes .name-cell .flag { flex: none; }
 
 /* 一个分组都没有时整行收起（[hidden] 要压过 .groups 的 display:flex） */
 .groups[hidden] { display: none; }
+
+/* 触屏：对话框里的窗口按钮、页签、时间范围与表格行至少 24×24，够大的顺手扩到 ~40。 */
+@media (pointer: coarse) {
+  .dlg-title { height: 28px; }
+  .dlg-btn { width: 24px; height: 24px; }
+  .dlg-btns { gap: 4px; }
+  .dlg-tab { height: 28px; padding: 0 10px; position: relative; }
+  .dlg-tab.is-on { height: 30px; }
+  .dlg-tab::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+  .btn { height: 28px; position: relative; }
+  .btn::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
+  .range { height: 28px; padding: 0 9px; position: relative; }
+  .range::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
+  table.nodes th { height: 28px; }
+  table.nodes td { height: 28px; }
+  .menu-row { height: 28px; }
+}

@@ -1,12 +1,8 @@
 // 拍主题预览图：preview.png（放在包根目录，hub 的主题卡片用它当缩略图）。
 // 用法：node tools/preview.mjs [url]
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
-const pw = require("C:/Users/desup/Downloads/Compressed/dsh-tui-setup/.tmp/pw/node_modules/playwright-core");
+import { playwright as pw, CHROME } from "./pw.mjs";
 
 const URL = process.argv[2] || "http://127.0.0.1:5199";
-const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 
 const browser = await pw.chromium.launch({ executablePath: CHROME, headless: true, args: ["--hide-scrollbars"] });
 const dpr = Number(process.env.PREVIEW_DPR || 1.5);
