@@ -161,34 +161,11 @@ Hub 后台「主题 → 主题设置」，改完对访客立即生效。
 
 ## 每天一次实时汇率
 
-成本卡片要跨币种折算，内置汇率会过时。主题是纯静态包、没有后端，所以这条链路设计成
-**访客浏览器每人每天一次**：
+纯静态包没有后端，汇率由访客浏览器**按需、每天取一次**：只有站点里存在「非结算货币」的节点才联网；取到后缓存 24 小时，过期先用旧值、后台再换，全程失败就静默回落内置参考表（2026-09-30）。
 
-1. **按需**：只有站点里存在「非结算货币」的节点时才发请求——纯 CNY 的站点一次都不联网；
-2. **缓存 24 小时**：取到存 `localStorage`（键 `1999:fx`），过期先用旧值渲染、后台再换；
-3. **三层优先级**：后台 `costRates` 手填 > 每日接口 > 内置快照（2026-09-30），
-   Billing 选项卡的小字会写明这版用的是哪套；
-4. **失败静默**：离线、CSP 拦截、接口改版、跨境不通，一律回落内置快照，页面照常显示。
+默认依次尝试 open.er-api → jsdelivr currency-api → Frankfurter（ECB），任一成功即用；`ratesUrl` 填了自定义地址就只请求它（大陆访问不稳时推荐填同源反代，顺便缓存 24 小时全站共用）。Billing 页的小字会写明当前用的是哪套汇率。
 
-默认按顺序尝试三个公开源（都无 key、带 CORS；任一成功即用并记下来源与取价日，三个都失败才回落内置快照）：
-① `https://open.er-api.com/v6/latest/CNY`（主源）；
-② `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/cny.json`（备源）；
-③ `https://api.frankfurter.dev/v2/rates?base=CNY&quotes=…`（ECB 参考价，取 23 个外币；
-旧域名 `api.frankfurter.app` 已 301 到 `.dev` 且 301 响应没有 CORS 头，别再用）。
-后台 `ratesUrl` 填了自定义地址（如同源反代）时只请求那一个，不再自动切换。
-内置快照（取价日 2026-09-30）与每日接口都覆盖 24 种结算货币：CNY、USD、EUR、GBP、JPY、HKD、TWD、
-SGD、AUD、CAD、RUB，以及韩元 KRW、泰铢 THB、兹罗提 PLN、瑞士法郎 CHF、雷亚尔 BRL、新西兰元 NZD、
-印度卢比 INR、迪拉姆 AED、瑞典克朗 SEK、林吉特 MYR、菲律宾比索 PHP、里拉 TRY、兰特 ZAR；
-节点用其中任一种标价，月度成本与剩余价值都会折算，不会因缺汇率被跳过。
-接口形状认四种：Frankfurter v2 的数组 `[{"date":"2026-12-01","base":"CNY","quote":"USD","rate":0.1389}, …]`、
-v1 的 `{"base":"CNY","date":"…","rates":{"USD":0.1389}}`、open.er-api 的
-`{"base_code":"CNY","time_last_update_utc":"…","rates":{…}}`，以及 currency-api 的 `{"date":"…","cny":{"usd":0.149}}`（小写键）。
-`rate` 是 1 CNY 兑多少外币，主题取倒数存成「1 外币 = 多少 CNY」；与内置值相差超过 0.5×–2× 的离群汇率
-会被当成无效（防接口抽风或被投毒）；默认三个源只收 24 种可选币种，自定义接口额外返回的 3 字母币种也会保留。
-金额显示上只有 CNY/USD/EUR/GBP/JPY 用货币符号，其余币种按 ISO 代码后缀显示（例 `255,765 KRW`），不猜符号。
-
-> 中国大陆访问 ECB 不一定稳，推荐在 `ratesUrl` 填一个**同源反代**（Nginx / Cloudflare Worker），
-> 顺带把结果缓存 24 小时——这样全站访客共用一份，也不用每人每天各打一次外部接口。
+覆盖设置里的全部 24 种结算货币，节点用任一种标价都会折算。兼容 Frankfurter（v1/v2）、open.er-api 与 currency-api 四种返回形状；离群汇率（偏离内置值超过 0.5×–2×）会被丢弃。金额只有 CNY/USD/EUR/GBP/JPY 用符号，其余显示 ISO 后缀（如 `255,765 KRW`）。
 
 ## 工程
 
